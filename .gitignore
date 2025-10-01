@@ -37,18 +37,15 @@ build/
 ### Mac OS ###
 .DS_Store
 
-task/src/main/resources/
-
-docker/rocketmq/data/
-*.log
+### media files ###
 *.mp3
 *.mp4
 *.jpg
+*.png
+*.jpeg
+*.mkv
+
+### docker ###
 /docker/rocketmq/data/
-/.continue/
 /docker/tikv-cluster/pd-data/
 /docker/tikv-cluster/tikv-data/
-/docker/rocketmq/data
-docker/hotkey/hotkey-dashboard.jar
-docker/hotkey/hotkey-worker.jar
-hotkey-server/hotkey-dashboard.jar
