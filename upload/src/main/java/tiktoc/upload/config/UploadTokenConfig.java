@@ -1,0 +1,22 @@
+package tiktoc.upload.config;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import tiktoc.common.util.UploadTokenUtil;
+
+/**
+ * upload-token配置
+ */
+@Configuration
+public class UploadTokenConfig {
+    @Value("${jwt.secret}")
+    private String secret;
+    @Value("${jwt.expiration-ms}")
+    private long expirationMs;
+
+    @Bean
+    public UploadTokenUtil uploadTokenTools() {
+        return new UploadTokenUtil(secret, expirationMs);
+    }
+}

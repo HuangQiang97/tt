@@ -1,0 +1,10 @@
+[mysqld]
+server-id=2 # 从节点ID，必须唯一 (另一个从节点将是 3)
+read_only=1 # 将从节点设置为只读
+log_bin=mysql_bin # 从节点也开启 binlog 是一个好的实践
+binlog-format=ROW
+bind-address=0.0.0.0
+gtid_mode=ON
+enforce_gtid_consistency=ON
+log_slave_updates=ON
+# skip-slave-start # 可选，如果希望手动启动 SLAVE 进程

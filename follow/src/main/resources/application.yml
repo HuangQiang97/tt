@@ -1,0 +1,148 @@
+server:
+  port: 19950
+spring:
+  application:
+    name: srv-follow
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
+  datasource:
+    url: jdbc:mysql://localhost:4000/tt?allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false
+    username: root
+    password:
+  data:
+    redis:
+      host: localhost # Redis服务器地址
+      database: 0 # Redis数据库索引（默认为0）
+      port: 6379 # Redis服务器连接端口
+      #      password:  # Redis服务器连接密码（默认为空）
+      timeout: 3000ms # 连接超时时间（毫秒）
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+  redisson:
+    single-server-config:
+      address: redis://localhost:6379
+      #        password:  # Redis服务器连接密码（默认为空）
+      timeout: 3000 # 连接超时时间（毫秒）
+      connection-pool-size: 64 # 连接池大小
+      connection-min-idle-size: 16 # 最小空闲连接数
+      database: 0 # Redis数据库索引（默认为0）
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: default-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+        spring.json.type.mapping: "followEvent:tiktoc.common.dto.follow.FollowEvent,bloomFilterEvent:tiktoc.common.dto.common.BloomFilterEvent"
+        max-poll-records: 500
+        fetch-min-size: 1
+        fetch-max-wait: 500
+        enable-auto-commit: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: true
+mybatis:
+  mapper-locations:
+    - classpath:dao/*.xml
+    - classpath*:tiktoc/**/mapper/*.xml
+management:
+  endpoints:
+    web:
+      exposure:
+        include: '*' #暴露Actuator的监控端点
+  endpoint:
+    health:
+      show-details: always #显示健康的详细信息
+    env:
+      show-values: always #默认Actuator的环境变量会以****显示，这里开启显示
+    configprops:
+      show-values: always #默认Actuator的配置属性会以****显示，这里开启显示
+    info:
+      enabled: true
+redis:
+  expire:
+    idempotency-lock: 10
+  hot-member:
+    bucket-size: 100
+    show-size: 20
+    empty-follower-expire-seconds: 300
+
+cache:
+  caffeine:
+    expire-after-write: 10
+    maximum-size: 100000
+    refresh-interval: 10
+    cleanup-interval: 60
+
+
+springdoc:
+  swagger-ui:
+    # 修改Swagger UI路径
+    path: /swagger-ui.html
+    # 开启Swagger UI界面
+    enabled: true
+    # 用于配置tag和operation的展开方式，这里配置为都不展开
+    doc-expansion: 'none'
+  api-docs:
+    # 修改api-docs路径
+    path: /v3/api-docs
+    # 开启api-docs
+    enabled: true
+  group-configs:
+    - group: 'portal'
+      packages-to-scan: tiktoc.follow.controller
+sa-token:
+  # token名称 (同时也是cookie名称)
+  token-name: Authorization
+  # token有效期，单位秒，-1代表永不过期
+  timeout: 604800
+  # token临时有效期 (指定时间内无操作就视为token过期)，单位秒
+  active-timeout: -1
+  # 是否允许同一账号并发登录 (为false时新登录挤掉旧登录)
+  is-concurrent: true
+  # 在多人登录同一账号时，是否共用一个token (为false时每次登录新建一个token)
+  is-share: false
+  # token风格
+  token-style: uuid
+  # 是否输出操作日志
+  is-log: false
+  # 是否从cookie中读取token
+  is-read-cookie: false
+  # 是否从head中读取token
+  is-read-header: true
+  # token前缀
+  token-prefix: Bearer
+  # jwt秘钥
+  jwt-secret-key: sa-secret-key123
+  # 是否打印banner
+  is-print: false
+
+# Dubbo 相关配置
+dubbo:
+  scan:
+    # Dubbo 服务实现类的扫描基准包
+    base-packages: tiktoc.follow.service.impl
+  protocol:
+    # 协议配置，可配置多个协议
+    name: dubbo # 使用 dubbo 协议
+    port: -1 # dubbo 协议端口，-1 表示随机端口
+  registry:
+    address: nacos://127.0.0.1:8848
+  application:
+    # Dubbo 应用信息，默认等于 spring.application.name
+    name: srv-follow
+    qos-enable: false # Dubbo 3.x 建议关闭 QOS 端口，避免冲突或按需开启并配置端口
+  provider:
+    timeout: 5000 # 服务提供者默认超时时间
+    retries: 2 # 重试次数
+
+  logging:
+    level:
+      root: INFO

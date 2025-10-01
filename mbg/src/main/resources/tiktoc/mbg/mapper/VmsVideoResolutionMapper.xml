@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="tiktoc.mbg.mapper.VmsVideoResolutionMapper">
+    <resultMap id="BaseResultMap" type="tiktoc.mbg.model.VmsVideoResolution">
+        <id column="id" jdbcType="BIGINT" property="id"/>
+        <result column="file_id" jdbcType="VARCHAR" property="fileId"/>
+        <result column="chunk_no" jdbcType="INTEGER" property="chunkNo"/>
+        <result column="resolution" jdbcType="VARCHAR" property="resolution"/>
+        <result column="video_url" jdbcType="VARCHAR" property="videoUrl"/>
+        <result column="cover_url" jdbcType="VARCHAR" property="coverUrl"/>
+        <result column="subtitle_url" jdbcType="VARCHAR" property="subtitleUrl"/>
+    </resultMap>
+    <sql id="Example_Where_Clause">
+        <where>
+            <foreach collection="oredCriteria" item="criteria" separator="or">
+                <if test="criteria.valid">
+                    <trim prefix="(" prefixOverrides="and" suffix=")">
+                        <foreach collection="criteria.criteria" item="criterion">
+                            <choose>
+                                <when test="criterion.noValue">
+                                    and ${criterion.condition}
+                                </when>
+                                <when test="criterion.singleValue">
+                                    and ${criterion.condition} #{criterion.value}
+                                </when>
+                                <when test="criterion.betweenValue">
+                                    and ${criterion.condition} #{criterion.value} and #{criterion.secondValue}
+                                </when>
+                                <when test="criterion.listValue">
+                                    and ${criterion.condition}
+                                    <foreach close=")" collection="criterion.value" item="listItem" open="("
+                                             separator=",">
+                                        #{listItem}
+                                    </foreach>
+                                </when>
+                            </choose>
+                        </foreach>
+                    </trim>
+                </if>
+            </foreach>
+        </where>
+    </sql>
+    <sql id="Update_By_Example_Where_Clause">
+        <where>
+            <foreach collection="example.oredCriteria" item="criteria" separator="or">
+                <if test="criteria.valid">
+                    <trim prefix="(" prefixOverrides="and" suffix=")">
+                        <foreach collection="criteria.criteria" item="criterion">
+                            <choose>
+                                <when test="criterion.noValue">
+                                    and ${criterion.condition}
+                                </when>
+                                <when test="criterion.singleValue">
+                                    and ${criterion.condition} #{criterion.value}
+                                </when>
+                                <when test="criterion.betweenValue">
+                                    and ${criterion.condition} #{criterion.value} and #{criterion.secondValue}
+                                </when>
+                                <when test="criterion.listValue">
+                                    and ${criterion.condition}
+                                    <foreach close=")" collection="criterion.value" item="listItem" open="("
+                                             separator=",">
+                                        #{listItem}
+                                    </foreach>
+                                </when>
+                            </choose>
+                        </foreach>
+                    </trim>
+                </if>
+            </foreach>
+        </where>
+    </sql>
+    <sql id="Base_Column_List">
+        id
+        , file_id, chunk_no, resolution, video_url, cover_url, subtitle_url
+    </sql>
+    <select id="selectByExample" parameterType="tiktoc.mbg.model.VmsVideoResolutionExample" resultMap="BaseResultMap">
+        select
+        <if test="distinct">
+            distinct
+        </if>
+        <include refid="Base_Column_List"/>
+        from vms_video_resolution
+        <if test="_parameter != null">
+            <include refid="Example_Where_Clause"/>
+        </if>
+        <if test="orderByClause != null">
+            order by ${orderByClause}
+        </if>
+    </select>
+    <select id="selectByPrimaryKey" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        select
+        <include refid="Base_Column_List"/>
+        from vms_video_resolution
+        where id = #{id,jdbcType=BIGINT}
+    </select>
+    <delete id="deleteByPrimaryKey" parameterType="java.lang.Long">
+        delete
+        from vms_video_resolution
+        where id = #{id,jdbcType=BIGINT}
+    </delete>
+    <delete id="deleteByExample" parameterType="tiktoc.mbg.model.VmsVideoResolutionExample">
+        delete from vms_video_resolution
+        <if test="_parameter != null">
+            <include refid="Example_Where_Clause"/>
+        </if>
+    </delete>
+    <insert id="insert" parameterType="tiktoc.mbg.model.VmsVideoResolution">
+        <selectKey keyProperty="id" order="AFTER" resultType="java.lang.Long">
+            SELECT LAST_INSERT_ID()
+        </selectKey>
+        insert into vms_video_resolution (file_id, chunk_no, resolution,
+        video_url, cover_url, subtitle_url
+        )
+        values (#{fileId,jdbcType=VARCHAR}, #{chunkNo,jdbcType=INTEGER}, #{resolution,jdbcType=VARCHAR},
+        #{videoUrl,jdbcType=VARCHAR}, #{coverUrl,jdbcType=VARCHAR}, #{subtitleUrl,jdbcType=VARCHAR}
+        )
+    </insert>
+    <insert id="insertSelective" parameterType="tiktoc.mbg.model.VmsVideoResolution">
+        <selectKey keyProperty="id" order="AFTER" resultType="java.lang.Long">
+            SELECT LAST_INSERT_ID()
+        </selectKey>
+        insert into vms_video_resolution
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="fileId != null">
+                file_id,
+            </if>
+            <if test="chunkNo != null">
+                chunk_no,
+            </if>
+            <if test="resolution != null">
+                resolution,
+            </if>
+            <if test="videoUrl != null">
+                video_url,
+            </if>
+            <if test="coverUrl != null">
+                cover_url,
+            </if>
+            <if test="subtitleUrl != null">
+                subtitle_url,
+            </if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="fileId != null">
+                #{fileId,jdbcType=VARCHAR},
+            </if>
+            <if test="chunkNo != null">
+                #{chunkNo,jdbcType=INTEGER},
+            </if>
+            <if test="resolution != null">
+                #{resolution,jdbcType=VARCHAR},
+            </if>
+            <if test="videoUrl != null">
+                #{videoUrl,jdbcType=VARCHAR},
+            </if>
+            <if test="coverUrl != null">
+                #{coverUrl,jdbcType=VARCHAR},
+            </if>
+            <if test="subtitleUrl != null">
+                #{subtitleUrl,jdbcType=VARCHAR},
+            </if>
+        </trim>
+    </insert>
+    <select id="countByExample" parameterType="tiktoc.mbg.model.VmsVideoResolutionExample" resultType="java.lang.Long">
+        select count(*) from vms_video_resolution
+        <if test="_parameter != null">
+            <include refid="Example_Where_Clause"/>
+        </if>
+    </select>
+    <update id="updateByExampleSelective" parameterType="map">
+        update vms_video_resolution
+        <set>
+            <if test="row.id != null">
+                id = #{row.id,jdbcType=BIGINT},
+            </if>
+            <if test="row.fileId != null">
+                file_id = #{row.fileId,jdbcType=VARCHAR},
+            </if>
+            <if test="row.chunkNo != null">
+                chunk_no = #{row.chunkNo,jdbcType=INTEGER},
+            </if>
+            <if test="row.resolution != null">
+                resolution = #{row.resolution,jdbcType=VARCHAR},
+            </if>
+            <if test="row.videoUrl != null">
+                video_url = #{row.videoUrl,jdbcType=VARCHAR},
+            </if>
+            <if test="row.coverUrl != null">
+                cover_url = #{row.coverUrl,jdbcType=VARCHAR},
+            </if>
+            <if test="row.subtitleUrl != null">
+                subtitle_url = #{row.subtitleUrl,jdbcType=VARCHAR},
+            </if>
+        </set>
+        <if test="example != null">
+            <include refid="Update_By_Example_Where_Clause"/>
+        </if>
+    </update>
+    <update id="updateByExample" parameterType="map">
+        update vms_video_resolution
+        set id = #{row.id,jdbcType=BIGINT},
+        file_id = #{row.fileId,jdbcType=VARCHAR},
+        chunk_no = #{row.chunkNo,jdbcType=INTEGER},
+        resolution = #{row.resolution,jdbcType=VARCHAR},
+        video_url = #{row.videoUrl,jdbcType=VARCHAR},
+        cover_url = #{row.coverUrl,jdbcType=VARCHAR},
+        subtitle_url = #{row.subtitleUrl,jdbcType=VARCHAR}
+        <if test="example != null">
+            <include refid="Update_By_Example_Where_Clause"/>
+        </if>
+    </update>
+    <update id="updateByPrimaryKeySelective" parameterType="tiktoc.mbg.model.VmsVideoResolution">
+        update vms_video_resolution
+        <set>
+            <if test="fileId != null">
+                file_id = #{fileId,jdbcType=VARCHAR},
+            </if>
+            <if test="chunkNo != null">
+                chunk_no = #{chunkNo,jdbcType=INTEGER},
+            </if>
+            <if test="resolution != null">
+                resolution = #{resolution,jdbcType=VARCHAR},
+            </if>
+            <if test="videoUrl != null">
+                video_url = #{videoUrl,jdbcType=VARCHAR},
+            </if>
+            <if test="coverUrl != null">
+                cover_url = #{coverUrl,jdbcType=VARCHAR},
+            </if>
+            <if test="subtitleUrl != null">
+                subtitle_url = #{subtitleUrl,jdbcType=VARCHAR},
+            </if>
+        </set>
+        where id = #{id,jdbcType=BIGINT}
+    </update>
+    <update id="updateByPrimaryKey" parameterType="tiktoc.mbg.model.VmsVideoResolution">
+        update vms_video_resolution
+        set file_id      = #{fileId,jdbcType=VARCHAR},
+            chunk_no     = #{chunkNo,jdbcType=INTEGER},
+            resolution   = #{resolution,jdbcType=VARCHAR},
+            video_url    = #{videoUrl,jdbcType=VARCHAR},
+            cover_url    = #{coverUrl,jdbcType=VARCHAR},
+            subtitle_url = #{subtitleUrl,jdbcType=VARCHAR}
+        where id = #{id,jdbcType=BIGINT}
+    </update>
+</mapper>

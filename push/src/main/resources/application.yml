@@ -1,0 +1,67 @@
+spring:
+  application:
+    name: srv-push
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: default-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+        spring.json.type.mapping: "broadcastReq:tiktoc.common.dto.message.BroadcastReq,broadcastLiveRoomReq:tiktoc.common.dto.message.BroadcastLiveRoomReq,pushMembersReq:tiktoc.common.dto.message.PushMembersReq,roomCtlReq:tiktoc.common.dto.message.RoomCtlReq,broadcastVideoRoomReq:tiktoc.common.dto.message.BroadcastVideoRoomReq"
+        max-poll-records: 500
+        fetch-min-size: 1
+        fetch-max-wait: 500
+        enable-auto-commit: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: true
+
+comet:
+  routine-chan: 8 #1024
+  routine-size: 1024
+
+room:
+  batch: 128
+  signal: 1
+  idle: 900
+  wait-time: 4
+
+# Dubbo 相关配置
+dubbo:
+  scan:
+    # Dubbo 服务实现类的扫描基准包
+    base-packages: tiktoc.push.service.impl
+  protocol:
+    # 协议配置，可配置多个协议
+    name: dubbo # 使用 dubbo 协议
+    port: -1 # dubbo 协议端口，-1 表示随机端口
+  registry:
+    address: nacos://127.0.0.1:8848
+  application:
+    # 修正：应用名称应该是 srv-push，不是 srv-post
+    name: srv-push
+    qos-enable: false # Dubbo 3.x 建议关闭 QOS 端口，避免冲突或按需开启并配置端口
+  consumer:
+    check: false # 启动时不检查服务提供者是否存在
+    timeout: 5000 # 默认超时时间
+    retries: 2 # 重试次数
+    router: serverIdRouter # 启用自定义路由器
+
+logging:
+  level:
+    root: INFO
+    # 开启路由调试日志
+    tiktoc.push.router.ServerIdRouter: DEBUG
+
+push:
+  broadcast:
+    max-retry: 128

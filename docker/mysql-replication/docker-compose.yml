@@ -1,0 +1,85 @@
+version: '3.8'
+
+services:
+
+  # MySQL 主节点
+  mysql-master:
+    image: mysql:8.0 # 使用 MySQL 8.0 镜像
+    container_name: mysql-master
+    #    restart: always
+    ports:
+      # 映射主节点端口到宿主机，方便外部客户端连接
+      - "3306:3306"
+    environment:
+      # 设置 root 用户密码为 'root'
+      MYSQL_ROOT_PASSWORD: root
+      # 可选：设置初始数据库
+      # MYSQL_DATABASE: testdb
+    volumes:
+      # 持久化数据到命名卷
+      - mysql_master_data:/var/lib/mysql
+      # 挂载自定义配置文件
+      - ./conf.d/master.cnf:/etc/mysql/conf.d/master.cnf
+      # 挂载初始化脚本，用于创建复制用户
+      - ./init-scripts/setup-master-user.sql:/docker-entrypoint-initdb.d/setup-master-user.sql
+    networks:
+      - mysql-net
+
+  # MySQL 从节点 1
+  mysql-replica1:
+    image: mysql:8.0
+    container_name: mysql-replica1
+    #    restart: always
+    ports:
+      # 映射到不同的宿主机端口
+      - "3307:3306"
+    environment:
+      # 设置 root 用户密码为 'root' (从节点也需要自己的 root 密码)
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      # 持久化数据到命名卷
+      - mysql_replica1_data:/var/lib/mysql
+      # 挂载自定义配置文件
+      - ./conf.d/replica.cnf:/etc/mysql/conf.d/replica.cnf
+      # 挂载初始化脚本，用于配置主从连接
+      - ./init-scripts/setup-replica-connection.sql:/docker-entrypoint-initdb.d/setup-replica-connection.sql
+    # 依赖主节点先启动
+    depends_on:
+      - mysql-master
+    networks:
+      - mysql-net
+
+  # MySQL 从节点 2
+  mysql-replica2:
+    image: mysql:8.0
+    container_name: mysql-replica2
+    #    restart: always
+    ports:
+      # 映射到不同的宿主机端口
+      - "3308:3306"
+    environment:
+      # 设置 root 用户密码为 'root'
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      # 持久化数据到命名卷
+      - mysql_replica2_data:/var/lib/mysql
+      # 挂载自定义配置文件
+      - ./conf.d/replica.cnf:/etc/mysql/conf.d/replica.cnf
+      # 挂载初始化脚本，用于配置主从连接 (使用同一个脚本)
+      - ./init-scripts/setup-replica-connection.sql:/docker-entrypoint-initdb.d/setup-replica-connection.sql
+    # 依赖主节点先启动
+    depends_on:
+      - mysql-master
+    networks:
+      - mysql-net
+
+# 定义使用到的命名卷，Docker 会自动创建并管理
+volumes:
+  mysql_master_data:
+  mysql_replica1_data:
+  mysql_replica2_data:
+
+# 定义一个自定义网络，让所有服务在其中互相通信
+networks:
+  mysql-net:
+    driver: bridge

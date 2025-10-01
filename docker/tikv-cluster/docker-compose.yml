@@ -1,0 +1,81 @@
+#version: '3.8'
+#services:
+#  pd:
+#    image: pingcap/pd:latest
+#    ports:
+#      - "2379:2379"
+#      - "2380:2380"
+#    command:
+#      - --name=pd
+#      - --data-dir=/pd
+#      - --client-urls=http://0.0.0.0:2379
+#      - --peer-urls=http://0.0.0.0:2380
+#      - --advertise-client-urls=http://pd:2379
+#      - --advertise-peer-urls=http://pd:2380
+#      - --initial-cluster=pd=http://pd:2380
+#
+#  tikv:
+#    image: pingcap/tikv:latest
+#    ports:
+#      - "20160:20160"
+#    depends_on:
+#      - pd
+#    command:
+#      - --addr=0.0.0.0:20160
+#      - --advertise-addr=tikv:20160
+#      - --data-dir=/tikv
+#      - --pd=pd:2379
+#
+#  tidb:
+#    image: pingcap/tidb:latest
+#    ports:
+#      - "4000:4000"
+#      - "10080:10080"
+#    depends_on:
+#      - pd
+#      - tikv
+#    command:
+#      - --store=tikv
+#      - --path=pd:2379
+
+
+version: '3.8'
+services:
+  pd:
+    image: pingcap/pd:latest
+    ports:
+      # 将主机端口从 2379 修改为 12379，避免与 etcd 冲突
+      - "12379:2379"
+      - "12380:2380"
+    command:
+      - --name=pd
+      - --data-dir=/pd
+      - --client-urls=http://0.0.0.0:2379
+      - --peer-urls=http://0.0.0.0:2380
+      - --advertise-client-urls=http://pd:2379
+      - --advertise-peer-urls=http://pd:2380
+      - --initial-cluster=pd=http://pd:2380
+
+  tikv:
+    image: pingcap/tikv:latest
+    ports:
+      - "20160:20160"
+    depends_on:
+      - pd
+    command:
+      - --addr=0.0.0.0:20160
+      - --advertise-addr=tikv:20160
+      - --data-dir=/tikv
+      - --pd=pd:2379
+
+  tidb:
+    image: pingcap/tidb:latest
+    ports:
+      - "4000:4000"
+      - "10080:10080"
+    depends_on:
+      - pd
+      - tikv
+    command:
+      - --store=tikv
+      - --path=pd:2379

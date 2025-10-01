@@ -1,0 +1,8 @@
+[mysqld]
+server-id=1 # 主节点ID，必须唯一
+log_bin=mysql_bin # 开启二进制日志
+binlog-format=ROW # binlog 格式，ROW 是推荐的
+bind-address=0.0.0.0 # 允许从任意IP连接，这样从节点可以在Docker网络中连接
+gtid_mode=ON # 开启 GTID (Global Transaction Identifiers)，推荐使用，简化主从切换和扩展
+enforce_gtid_consistency=ON # 强制 GTID 一致性
+log_slave_updates=ON # 从节点也将收到的更新写入自己的binlog (用于链式复制或备份)

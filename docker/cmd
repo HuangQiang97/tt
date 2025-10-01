@@ -1,0 +1,15 @@
+docker run -d --name kafka -p 9092:9092 --link zookeeper  --env KAFKA_ZOOKEEPER_CONNECT=zookeeper:2181 --env KAFKA_ADVERTISED_HOST_NAME=localhost --env KAFKA_ADVERTISED_PORT=9092  --env KAFKA_LOG_DIRS=/kafka/logs -v kafka-data:/kafka  wurstmeister/kafka
+docker run -d -p 9000:9000 -p 9001:9001   --name minio  -v minio-data:/data   minio/minio server /data --console-address ":9001"
+docker run  -d   --name sonarqube  -p 20000:9000 --restart always  --link mysql  -e SONARQUBE_JDBC_URL=jdbc:mysql://localhost:3306/sonarqube  -e SONARQUBE_JDBC_USERNAME=root   -e SONARQUBE_JDBC_PASSWORD=root sonarqube:community
+docker run -d   --name zookeeper    -p 2181:2181   -e ALLOW_ANONYMOUS_LOGIN="yes"   -v zookeeper_data:/bitnami/zookeeper     bitnami/zookeeper:latest
+docker run --name mysql -v mysql-data:/var/lib/mysql --restart always -e MYSQL_ROOT_PASSWORD=root -p 3306:3306 -d mysql
+docker run -d --name etcd    --publish 2379:2379     --publish 2380:2380     --env ALLOW_NONE_AUTHENTICATION=yes     --env  ETCD_ADVERTISE_CLIENT_URLS=http://127.0.0.1:2379  --env  ETCD_LISTEN_CLIENT_URLS=http://127.0.0.1:2379  bitnami/etcd:3.4.35
+
+docker run -d --name hotkey_dashboard -p 4040:8080 -e MYSQL_HOST=127.0.0.1:3306 -e MYSQL_USER=root -e MYSQL_PASS=root -e ETCD_SERVER=http://127.0.0.1:2379 wgrave/hotkey-hotkey_dashboard:0.0.4
+
+docker run -d   --name nacos   -p 8848:8848   -p 9848:9848   -p 9849:9849   -v nacos_data:/home/nacos/data   -e MODE=standalone   nacos/nacos-server
+docker run --name nacos -e MODE=standalone -p 8848:8848   -p 9848:9848   -p 9849:9849 -d nacos/nacos-server:2.0.2
+
+docker run -d --name redis -p 6379:6379 redis
+
+docker run -d --name cassandra -p 9042:9042 -v cassandra_data:/var/lib/cassandra cassandra:latest

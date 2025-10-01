@@ -1,0 +1,50 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  # Redis配置 - 使用嵌入式Redis进行测试
+  redis:
+    host: localhost
+    port: 6370  # 使用不同端口避免冲突
+    password:
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-wait: -1ms
+        max-idle: 8
+        min-idle: 0
+
+  # JPA配置
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+    database-platform: org.hibernate.dialect.H2Dialect
+
+# Redis过期时间配置
+redis:
+  expire:
+    common: 86400  # 24小时
+    authCode: 300  # 5分钟
+
+# Sa-Token配置
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  timeout: 2592000
+  activity-timeout: -1
+  is-concurrent: true
+  is-share: false
+  max-login-count: -1
+
+# 日志配置
+logging:
+  level:
+    tiktoc: DEBUG
+    org.springframework: INFO
+    com.zaxxer.hikari: INFO

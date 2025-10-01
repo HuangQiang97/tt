@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="tiktoc.mbg.mapper.UmsMemberRoleRelationMapper">
+    <resultMap id="BaseResultMap" type="tiktoc.mbg.model.UmsMemberRoleRelation">
+        <result column="member_id" jdbcType="BIGINT" property="memberId"/>
+        <collection property="roleList" ofType="java.lang.String">
+            <result column="role_value" jdbcType="VARCHAR"/>
+        </collection>
+    </resultMap>
+
+    <select id="selectByMemberId" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        select distinct a.member_Id,
+                        b.value as role_value
+        from ums_member_role_relation a
+                 left join ums_role b on a.role_id = b.id
+        where a.member_id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="tiktoc.mbg.model.UmsMemberRoleRelation">
+        INSERT INTO ums_member_role_relation (member_id, role_id)
+        SELECT #{memberId}, r.id
+        FROM ums_role r
+        WHERE r.value IN
+        <foreach collection="roleList" item="roleValue" open="(" separator="," close=")">
+            #{roleValue}
+        </foreach>
+    </insert>
+</mapper>
+
+

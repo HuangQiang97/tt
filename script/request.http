@@ -1,0 +1,32 @@
+
+
+###
+GET http://localhost:19900/srv-portal/sso/getAuthCode?
+    telephone=18738097631
+
+
+###
+
+###
+POST http://localhost:19900/srv-portal/sso/login?
+    username=root&
+    password=root&
+    platform=web
+
+###
+POST http://localhost:19910/srv-portal/sso/login?
+    username=root&
+    password=root&
+    platform=web
+
+###
+POST http://localhost:19900/srv-portal/video/upload?
+    md5=Jsb2dpblR5cGUiOiJtZW1iZXJMb2dpbiIsImxvZ2l
+    &sliceNum=4
+    &
+    token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJtZW1iZXJMb2dpbiIsImxvZ2luSWQiOjEyLCJyblN0ciI6ImxNRTFSaERyWnQ3M3phbXdScVBscVl1a2Ewbm5SSWpWIn0.IovTUI9upOWydpMWG1v1UM75V4ssmX6nHWZdt1PFSjc
+
+
+
+
+

@@ -1,0 +1,89 @@
+version: '3.8'
+
+services:
+  # ETCD 服务
+  etcd:
+    image: bitnami/etcd:latest
+    container_name: hotkey-etcd
+    ports:
+      - "2379:2379"  # 将主机的 2379 端口映射到容器的 2379 端口
+    environment:
+      - ALLOW_NONE_AUTHENTICATION=yes # 允许无密码访问
+      - ETCD_ADVERTISE_CLIENT_URLS=http://etcd:2379
+    volumes:
+      - etcd_data:/bitnami/etcd
+
+  # MySQL 服务
+  mysql:
+    image: mysql:8.0
+    container_name: hotkey-mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: hotkey_db
+      MYSQL_USER: hotkey_user
+      MYSQL_PASSWORD: MYSQL_PASSWORD
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
+    # 注意：通常数据库端口不建议暴露到公网，应用通过Docker内部网络连接。
+    # 如果需要从外部连接，取消下面注释
+    # ports:
+    #  - "3306:3306"
+
+  # Hotkey Worker 服务
+  hotkey-worker:
+    # 使用当前目录下的 Dockerfile 来构建镜像
+    build: .
+    container_name: hotkey-worker
+    ports:
+      - "11111:11111"
+    # 依赖于 etcd 和 mysql，确保它们先启动
+    depends_on:
+      - etcd
+      - mysql
+    # 启动指令
+    # 关键：服务间通信使用服务名，而不是 127.0.0.1
+    command: [ "java", "-jar", "hotkey-worker.jar", "--etcd.server=etcd:2379" ]
+    # worker 需要连接数据库，通过环境变量传入连接信息
+    environment:
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=hotkey_db
+      - DB_USER=hotkey_user
+      - DB_PASSWORD=MYSQL_PASSWORD
+      # 如果是Spring Boot应用，通常是这样配置:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/hotkey_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      - SPRING_DATASOURCE_USERNAME=hotkey_user
+      - SPRING_DATASOURCE_PASSWORD=MYSQL_PASSWORD
+
+  # Hotkey Dashboard 服务
+  hotkey-dashboard:
+    # 与 worker 使用同一个构建出的镜像
+    build: .
+    container_name: hotkey-dashboard
+    depends_on:
+      - etcd
+      - mysql
+      - hotkey-worker # 也可以让它依赖worker
+    # 启动指令
+    command: [ "java", "-jar", "hotkey-dashboard.jar" ]
+    ports:
+      - "20000:20000" # 暴露 20000 端口
+    # Dashboard 也需要连接数据库
+    environment:
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=hotkey_db
+      - DB_USER=hotkey_user
+      - DB_PASSWORD=MYSQL_PASSWORD
+      # Spring Boot应用:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/hotkey_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      - SPRING_DATASOURCE_USERNAME=hotkey_user
+      - SPRING_DATASOURCE_PASSWORD=MYSQL_PASSWORD
+      - etcdServer=http://etcd:2379
+
+# 定义数据卷，用于持久化 etcd 和 mysql 的数据
+volumes:
+  etcd_data:
+  mysql_data:

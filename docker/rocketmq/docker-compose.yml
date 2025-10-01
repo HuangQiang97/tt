@@ -1,0 +1,51 @@
+version: '3.8'
+services:
+  rmqnamesrv:
+    image: apache/rocketmq:5.3.2 # 建议使用明确的版本号
+    container_name: rmqnamesrv
+    ports:
+      - "9876:9876" # NameServer 端口
+    # volumes:
+    #   - ./data/namesrv/logs:/home/rocketmq/logs # 挂载日志目录
+    command: sh mqnamesrv # 启动 NameServer 的命令
+    networks:
+      - rmq
+
+  rmqbroker:
+    image: apache/rocketmq:5.3.2 # 与 NameServer 使用相同版本
+    container_name: rmqbroker
+    ports:
+      - "10911:10911" # Broker 对外服务端口
+      - "10909:10909" # VIP 通道端口 (可选)
+    volumes:
+      # - ./data/broker/logs:/home/rocketmq/logs # 挂载日志目录
+      # - rocketmq-data:/home/rocketmq/store # 挂载存储目录
+      - ./conf/broker.conf:/home/rocketmq/rocketmq-5.3.2/conf/broker.conf # 挂载配置文件
+    environment:
+      # 此环境变量会传递给 broker.conf 中的 namesrvAddr (如果配置文件中未指定)
+      # 但配置文件优先级更高。这里主要是为了清晰。
+      - NAMESRV_ADDR=rmqnamesrv:9876
+      # 设置JVM内存，根据需要调整
+      - JAVA_OPTS=" -Xms512m -Xmx512m -Xmn256m "
+    command: sh mqbroker -c /home/rocketmq/rocketmq-5.3.2/conf/broker.conf # 启动 Broker 并指定配置文件
+    depends_on:
+      - rmqnamesrv # 依赖 NameServer 先启动
+    networks:
+      - rmq
+  # 可选：添加 RocketMQ Console (Dashboard)
+  # rmqconsole:
+  #   image: apacherocketmq/rocketmq-dashboard:latest
+  #   container_name: rmqconsole
+  #   ports:
+  #     - "8080:8080" # 控制台访问端口
+  #   environment:
+  #     # 设置 NameServer 地址给控制台
+  #     - NAMESRV_ADDR=rmqnamesrv:9876
+  #   depends_on:
+  #     - rmqnamesrv
+  #   networks:
+  #     - rmq
+
+networks:
+  rmq:
+    driver: bridge # 使用 bridge 网络驱动
