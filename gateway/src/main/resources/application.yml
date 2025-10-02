@@ -41,7 +41,12 @@ spring:
             - Path=/srv-msg/**
           filters:
             - StripPrefix=1
-
+        - id: srv-leaderboard
+          uri: lb://srv-leaderboard
+          predicates:
+            - Path=/srv-leaderboard/**
+          filters:
+            - StripPrefix=1
   #        - id: srv-comet
   #          uri: lb://srv-comet
   #          predicates:
@@ -50,12 +55,7 @@ spring:
   #            - StripPrefix=1
 
 
-  #        - id: srv-leaderboard
-  #          uri: lb://srv-leaderboard
-  #          predicates:
-  #            - Path=/srv-leaderboard/**
-  #          filters:
-  #            - StripPrefix=1
+
   data:
     redis:
       database: 0

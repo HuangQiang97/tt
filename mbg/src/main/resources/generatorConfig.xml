@@ -37,8 +37,8 @@
         <javaClientGenerator type="XMLMAPPER" targetPackage="tiktoc.mbg.mapper"
                              targetProject="mbg\src\main\java"/>
         <!--生成全部表tableName设为%-->
-        <table schema="tt" tableName="lms_leaderboard_rule">
-            <generatedKey column="id" sqlStatement="MySql" identity="true"/>
+        <table schema="tt" tableName="lms_leaderboard_data">
+<!--            <generatedKey column="id" sqlStatement="MySql" identity="true"/>-->
         </table>
     </context>
 </generatorConfiguration>

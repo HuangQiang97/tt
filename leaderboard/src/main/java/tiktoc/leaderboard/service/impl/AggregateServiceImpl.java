@@ -191,7 +191,7 @@ public class AggregateServiceImpl implements AggregateService {
             }
 
             // 缓存不存在，从数据库加载
-            UmsMember dbMember = databaseService.loadEntity(id);
+            UmsMember dbMember = databaseService.loadMember(id);
             if (dbMember != null) {
                 MemberVo memberVo = new MemberVo(dbMember.getId(), dbMember.getUsername());
                 redisService.set(memberKey, memberVo);

@@ -1,14 +1,10 @@
 package tiktoc.mbg.model;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.io.Serializable;
 import java.util.Date;
 
 public class LmsLeaderboardData implements Serializable {
-    @Schema(title = "主键ID")
-    private Long id;
-
     @Schema(title = "榜单业务唯一标识，leaderboard_config.rank_id")
     private String rankId;
 
@@ -21,18 +17,13 @@ public class LmsLeaderboardData implements Serializable {
     @Schema(title = "当前总积分")
     private Long score;
 
+    @Schema(title = "排名快照")
+    private Integer rank;
+
     @Schema(title = "更新时间")
     private Date updateTime;
 
     private static final long serialVersionUID = 1L;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
 
     public String getRankId() {
         return rankId;
@@ -66,6 +57,14 @@ public class LmsLeaderboardData implements Serializable {
         this.score = score;
     }
 
+    public Integer getRank() {
+        return rank;
+    }
+
+    public void setRank(Integer rank) {
+        this.rank = rank;
+    }
+
     public Date getUpdateTime() {
         return updateTime;
     }
@@ -80,11 +79,11 @@ public class LmsLeaderboardData implements Serializable {
         sb.append(getClass().getSimpleName());
         sb.append(" [");
         sb.append("Hash = ").append(hashCode());
-        sb.append(", id=").append(id);
         sb.append(", rankId=").append(rankId);
         sb.append(", subRankKey=").append(subRankKey);
         sb.append(", entityId=").append(entityId);
         sb.append(", score=").append(score);
+        sb.append(", rank=").append(rank);
         sb.append(", updateTime=").append(updateTime);
         sb.append(", serialVersionUID=").append(serialVersionUID);
         sb.append("]");

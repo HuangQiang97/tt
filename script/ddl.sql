@@ -175,16 +175,16 @@ CREATE TABLE `tt.lms_leaderboard_config`
 );
 CREATE TABLE `tt.lms_leaderboard_data`
 (
-    `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `rank_id`      VARCHAR(64)     NOT NULL COMMENT '榜单业务唯一标识，leaderboard_config.rank_id',
     `sub_rank_key` VARCHAR(255)    NOT NULL COMMENT '子榜单唯一键, 由维度和时间拼接而成',
     `entity_id`    BIGINT UNSIGNED NOT NULL COMMENT '上榜实体ID',
     `score`        BIGINT          NOT NULL DEFAULT '0' COMMENT '当前总积分',
     `rank`         INT UNSIGNED    NOT NULL DEFAULT '0' COMMENT '排名快照',
     `update_time`  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    PRIMARY KEY (`id`),
+    PRIMARY KEY (`rank_id`, `sub_rank_key`, `entity_id`),
     KEY `idx_rank_score` (`rank_id`, `sub_rank_key`, `score` DESC) COMMENT '用于快速查询特定子榜单的排序'
 );
+
 CREATE TABLE `tt.lms_leaderboard_rule`
 (
     `id`                 BIGINT UNSIGNED                         NOT NULL AUTO_INCREMENT COMMENT '主键ID',

@@ -1,6 +1,6 @@
 """
 WebSocket 测试脚本
-需要安装依赖: pip install websocket-client requests
+需要安装依赖: pip install websocket-client requests kafka-python
 """
 
 import json
@@ -11,6 +11,8 @@ import threading
 import time
 import struct
 import ssl
+import uuid
+from kafka import KafkaProducer  # 需要: pip install kafka-python
 
 
 def api_request(method, url, token=None, headers=None, params=None, body=None):
@@ -220,7 +222,7 @@ def test_ws_msg_api():
 
         print("[开始运行] WebSocket客户端开始运行，按Ctrl+C退出...")
 
-        # 主线程等待
+        # ��线程等待
         try:
             while not stop_threads.is_set():
                 time.sleep(0.1)
@@ -245,7 +247,158 @@ def test_ws_msg_api():
             except:
                 pass
 
+def test_leaderboard_api(total_messages=10240):
+    """
+    测试排行榜API - 向SendGiftEventConsumer监听的kafka队列发送消息
+    """
+    # 积分统计字典
+    member_scores = {}
+    # 使用(0,1)正态分布生成成员发送消息的次数分布
+    member_message_counts = {}
+    member_ids = list(range(128))
+    
+    for member_id in member_ids:
+        message_count = max(0, random.normalvariate(0, 1))
+        member_message_counts[member_id] = message_count
+    
+    scale_factor = total_messages / sum(member_message_counts.values())
+    
+    # 按比例调整并重新分配
+    adjusted_counts = {}
+    remaining_messages = total_messages
+    
+    for i, (member_id, count) in enumerate(member_message_counts.items()):
+        # 最后一个成员分配剩余消息
+        if i == len(member_message_counts) - 1:  
+            adjusted_counts[member_id] = remaining_messages
+        else:
+            adjusted_count = int(count * scale_factor)
+            adjusted_counts[member_id] = adjusted_count
+            remaining_messages -= adjusted_count
+    
+    # 创建消息发送队列
+    message_queue = []
+    for member_id, count in adjusted_counts.items():
+        for _ in range(count):
+            message_queue.append(member_id)
+    
+    # 随机打乱发送顺序
+    random.shuffle(message_queue)
+    
+
+    try:
+        # 创建Kafka生产者
+        producer = KafkaProducer(
+            bootstrap_servers=['localhost:9092'],  
+            value_serializer=lambda v: json.dumps(v).encode('utf-8'), 
+            key_serializer=lambda k: str(k).encode('utf-8') if k else None
+        )
+
+        for i, member_id in enumerate(message_queue):
+            send_gift_event = {
+                "eventType": "SEND_GIFT",
+                "memberId": member_id,
+                "broadcasterId": 111,
+                "partitionId": 222,
+                "roomId": 333,
+                "giftId": 4,
+                "idempotencyKey": f"{int(time.time() * 1000)}:{str(uuid.uuid4())}", 
+                "sessionId": 666,
+                "timestamp": int(time.time() * 1000) 
+            }
+
+            topic = "SEND_GIFT_EVENT_TOPIC"
+
+
+            headers = [
+                ('__TypeId__', b'tiktoc.leaderboard.dto.SendGiftEvent'), 
+                ('content-type', b'application/json')
+            ]
+
+            future = producer.send(
+                topic=topic,
+                value=send_gift_event,
+                key=str(send_gift_event["sessionId"]),  # 使用sessionId作为分区键
+                headers=headers 
+            )
+
+            # 为当前成员增加4积分
+            member_scores[member_id] = member_scores.get(member_id, 0) + 4
+
+        # 积分统计结果
+        print("\n" + "="*60)
+        
+        # 按积分从高到低排序
+        sorted_scores = sorted(member_scores.items(), key=lambda x: x[1], reverse=True)
+        
+        for rank, (member_id, score) in enumerate(sorted_scores, 1):
+            print(f"{rank:3d} :  {member_id:3d} - {score:3d}")
+        # # plot 分数histogram
+        # import matplotlib.pyplot as plt
+        # plt.hist(member_scores.values(), bins=range(0, max(member_scores.values()) + 5, 5), edgecolor='black')
+        # plt.title('Member Scores Distribution')
+        # plt.xlabel('Scores')
+        # plt.ylabel('Number of Members')
+        # plt.grid(axis='y', alpha=0.75)
+        # plt.show()
+        
+    except Exception as e:
+        print(f"[发送失败] Error: {e}")
+    finally:
+        # 关闭生产者
+        if 'producer' in locals():
+            producer.close()
+            print("[Kafka生产者] 已关闭")
+
+def test_leaderboard_api_once():
+    """
+    测试排行榜API - 向SendGiftEventConsumer监听的kafka队列发送消息
+    """
+    
+    producer = KafkaProducer(
+        bootstrap_servers=['localhost:9092'],  # Kafka服务器地址
+        value_serializer=lambda v: json.dumps(v).encode('utf-8'),  # JSON序列化
+        key_serializer=lambda k: str(k).encode('utf-8') if k else None
+    )
+    
+    # 构造SendGiftEvent消息体
+    send_gift_event = {
+        "eventType": "SEND_GIFT",
+        "memberId": 0,
+        "broadcasterId": 11,
+        "partitionId": 22,
+        "roomId": 33,
+        "giftId": 44,
+        "idempotencyKey": f"{int(time.time() * 1000)}:{str(uuid.uuid4())}",  # 时间戳:uuid格式
+        "sessionId": 55,
+        "timestamp": int(time.time() * 1000)  # 当前时间戳，单位毫秒
+    }
+
+    # 发送消息到SendGiftEventConsumer监听的topic
+    topic = "SEND_GIFT_EVENT_TOPIC"
+
+    # 添加类型信息到消息头
+    headers = [
+        ('__TypeId__', b'tiktoc.leaderboard.dto.SendGiftEvent'),  # 替换为实际的Java类全限定名
+        ('content-type', b'application/json')
+    ]
+
+    future = producer.send(
+        topic=topic,
+        value=send_gift_event,
+        key=str(send_gift_event["roomId"]),  # 使用roomId作为分区键
+        headers=headers  # 添加消息头
+    )
+
+    # 等待发送完成
+    record_metadata = future.get(timeout=10)
+
+    print(f"Topic: {record_metadata.topic}, "
+            f"Partition: {record_metadata.partition}, Offset: {record_metadata.offset}")
 
 if __name__ == "__main__":
     # test_video_msg_api()
-    test_ws_msg_api()
+    # test_ws_msg_api()
+    test_leaderboard_api()
+    # test_leaderboard_api_once()
+    

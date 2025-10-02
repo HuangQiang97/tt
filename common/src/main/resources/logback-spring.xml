@@ -178,26 +178,27 @@
         </encoder>
     </appender>
 
-    <!--控制框架输出日志-->
-    <logger name="org.slf4j" level="INFO"/>
-    <logger name="springfox" level="INFO"/>
-    <logger name="io.swagger" level="INFO"/>
-    <logger name="org.springframework" level="INFO"/>
-    <logger name="org.hibernate.validator" level="INFO"/>
-    <logger name="com.alibaba.nacos.client.naming" level="INFO"/>
+    <!-- 控制框架输出日志级别全部提升为 WARN，避免 INFO/DEBUG -->
+    <logger name="org.slf4j" level="WARN"/>
+    <logger name="springfox" level="WARN"/>
+    <logger name="io.swagger" level="WARN"/>
+    <logger name="org.springframework" level="WARN"/>
+    <logger name="org.hibernate.validator" level="WARN"/>
+    <logger name="com.alibaba.nacos.client.naming" level="WARN"/>
 
-    <root level="DEBUG">
+    <!-- 根日志只输出 WARN 及以上；去除 DEBUG/INFO -->
+    <root level="WARN">
         <appender-ref ref="CONSOLE"/>
-        <appender-ref ref="FILE_DEBUG"/>
         <appender-ref ref="FILE_ERROR"/>
-        <appender-ref ref="LOG_STASH_DEBUG"/>
         <appender-ref ref="LOG_STASH_ERROR"/>
     </root>
 
-    <logger name="tiktoc.common.log.WebLogAspect" level="DEBUG">
+    <!-- 业务访问日志改为 WARN，避免 DEBUG/INFO 输出 -->
+    <logger name="tiktoc.common.log.WebLogAspect" level="WARN">
         <appender-ref ref="LOG_STASH_RECORD"/>
     </logger>
 
+    <!-- 保持业务通配 logger 在 WARN -->
     <logger name="*" level="WARN">
         <appender-ref ref="LOG_STASH_BUSINESS"/>
     </logger>

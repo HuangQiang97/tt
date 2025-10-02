@@ -365,6 +365,76 @@ public class LmsLeaderboardConfigExample {
             return (Criteria) this;
         }
 
+        public Criteria andTriggerEventsIsNull() {
+            addCriterion("trigger_events is null");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsIsNotNull() {
+            addCriterion("trigger_events is not null");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsEqualTo(String value) {
+            addCriterion("trigger_events =", value, "triggerEvents");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsNotEqualTo(String value) {
+            addCriterion("trigger_events <>", value, "triggerEvents");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsGreaterThan(String value) {
+            addCriterion("trigger_events >", value, "triggerEvents");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsGreaterThanOrEqualTo(String value) {
+            addCriterion("trigger_events >=", value, "triggerEvents");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsLessThan(String value) {
+            addCriterion("trigger_events <", value, "triggerEvents");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsLessThanOrEqualTo(String value) {
+            addCriterion("trigger_events <=", value, "triggerEvents");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsLike(String value) {
+            addCriterion("trigger_events like", value, "triggerEvents");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsNotLike(String value) {
+            addCriterion("trigger_events not like", value, "triggerEvents");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsIn(List<String> values) {
+            addCriterion("trigger_events in", values, "triggerEvents");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsNotIn(List<String> values) {
+            addCriterion("trigger_events not in", values, "triggerEvents");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsBetween(String value1, String value2) {
+            addCriterion("trigger_events between", value1, value2, "triggerEvents");
+            return (Criteria) this;
+        }
+
+        public Criteria andTriggerEventsNotBetween(String value1, String value2) {
+            addCriterion("trigger_events not between", value1, value2, "triggerEvents");
+            return (Criteria) this;
+        }
+
         public Criteria andEntityTypeIsNull() {
             addCriterion("entity_type is null");
             return (Criteria) this;
@@ -432,6 +502,146 @@ public class LmsLeaderboardConfigExample {
 
         public Criteria andEntityTypeNotBetween(String value1, String value2) {
             addCriterion("entity_type not between", value1, value2, "entityType");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysIsNull() {
+            addCriterion("dimension_keys is null");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysIsNotNull() {
+            addCriterion("dimension_keys is not null");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysEqualTo(String value) {
+            addCriterion("dimension_keys =", value, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysNotEqualTo(String value) {
+            addCriterion("dimension_keys <>", value, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysGreaterThan(String value) {
+            addCriterion("dimension_keys >", value, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysGreaterThanOrEqualTo(String value) {
+            addCriterion("dimension_keys >=", value, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysLessThan(String value) {
+            addCriterion("dimension_keys <", value, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysLessThanOrEqualTo(String value) {
+            addCriterion("dimension_keys <=", value, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysLike(String value) {
+            addCriterion("dimension_keys like", value, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysNotLike(String value) {
+            addCriterion("dimension_keys not like", value, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysIn(List<String> values) {
+            addCriterion("dimension_keys in", values, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysNotIn(List<String> values) {
+            addCriterion("dimension_keys not in", values, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysBetween(String value1, String value2) {
+            addCriterion("dimension_keys between", value1, value2, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andDimensionKeysNotBetween(String value1, String value2) {
+            addCriterion("dimension_keys not between", value1, value2, "dimensionKeys");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesIsNull() {
+            addCriterion("time_granularities is null");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesIsNotNull() {
+            addCriterion("time_granularities is not null");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesEqualTo(String value) {
+            addCriterion("time_granularities =", value, "timeGranularities");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesNotEqualTo(String value) {
+            addCriterion("time_granularities <>", value, "timeGranularities");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesGreaterThan(String value) {
+            addCriterion("time_granularities >", value, "timeGranularities");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesGreaterThanOrEqualTo(String value) {
+            addCriterion("time_granularities >=", value, "timeGranularities");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesLessThan(String value) {
+            addCriterion("time_granularities <", value, "timeGranularities");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesLessThanOrEqualTo(String value) {
+            addCriterion("time_granularities <=", value, "timeGranularities");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesLike(String value) {
+            addCriterion("time_granularities like", value, "timeGranularities");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesNotLike(String value) {
+            addCriterion("time_granularities not like", value, "timeGranularities");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesIn(List<String> values) {
+            addCriterion("time_granularities in", values, "timeGranularities");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesNotIn(List<String> values) {
+            addCriterion("time_granularities not in", values, "timeGranularities");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesBetween(String value1, String value2) {
+            addCriterion("time_granularities between", value1, value2, "timeGranularities");
+            return (Criteria) this;
+        }
+
+        public Criteria andTimeGranularitiesNotBetween(String value1, String value2) {
+            addCriterion("time_granularities not between", value1, value2, "timeGranularities");
             return (Criteria) this;
         }
 

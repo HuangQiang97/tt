@@ -8,17 +8,21 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tiktoc.common.constant.CacheKeyPrefix;
 import tiktoc.common.dto.leaderboard.LeaderboardMemberVo;
+import tiktoc.common.dto.member.MemberVo;
 import tiktoc.common.dto.post.ZSetMember;
 import tiktoc.common.service.RedisService;
 import tiktoc.leaderboard.service.ConfigService;
 import tiktoc.leaderboard.service.DatabaseService;
 import tiktoc.leaderboard.service.RankShowService;
+import tiktoc.mbg.model.UmsMember;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
+
+import static tiktoc.leaderboard.service.ConfigService.SCORE_RANGES;
 
 @Slf4j
 @Service
@@ -47,8 +51,8 @@ public class RankShowServiceImpl implements RankShowService {
     @Override
     public List<LeaderboardMemberVo> topLeader(String rankId, String subKey) {
         // 先查本地缓存（HotKey 本地内存）
-        String leaderBoardKey = rankId + subKey;
-        String key = CacheKeyPrefix.LEADERBOARD_LEADER_CACHE_PREDIX + leaderBoardKey;
+        String leaderBoardKey = rankId + ":" + subKey;
+        String key = CacheKeyPrefix.LEADERBOARD_TOP_CACHE_PREDIX + leaderBoardKey;
 
         Object cacheVal = JdHotKeyStore.getValue(key);
         if (cacheVal instanceof List<?> cached && !cached.isEmpty()) {
@@ -128,7 +132,7 @@ public class RankShowServiceImpl implements RankShowService {
             }
 
             // 计算所在分数段之上的所有用户总数
-            long countHigher = calculateCountHigher(entityScoreInfo.scoreRange, quantileMap);
+            long countHigher = calculateCountHigher(entityScoreInfo.scoreRange.suffix(), quantileMap);
 
             // 计算在全局分数桶内的排名偏移量
             long estimatedRankOffset = estimatedRankOffset(entityScoreInfo, quantileMap);
@@ -136,10 +140,9 @@ public class RankShowServiceImpl implements RankShowService {
             // 估算排名
             double estimatedRank = countHigher + estimatedRankOffset;
 
-            // 计算百分比
-            double percentage = (estimatedRank / totalMembers) * 100;
-
-            return String.format("%.1f%%", Math.min(100.0, Math.max(0.0, percentage)));
+            // 计算百分比，量化到5%精度
+            int percentage = (int) (Math.round(estimatedRank / totalMembers * 20) * 5);
+            return String.format("%d%%", Math.min(100, Math.max(0, percentage)));
 
         } catch (Exception e) {
             log.error("计算用户排名百分比失败: memberId={}, rankId={}, subKey={}",
@@ -229,7 +232,7 @@ public class RankShowServiceImpl implements RankShowService {
      */
     private long estimatedRankOffset(EntityScoreInfo entityInfo, Map<String, Long> quantileMap) {
         // 获取用户所在分数区间在全局的总用户数
-        long globalRangeCount = quantileMap.getOrDefault(entityInfo.scoreRange, 0L);
+        long globalRangeCount = quantileMap.getOrDefault(entityInfo.scoreRange.suffix(), 0L);
 
         if (globalRangeCount <= 0 || entityInfo.rangeCount <= 0) {
             return 0L;
@@ -253,7 +256,7 @@ public class RankShowServiceImpl implements RankShowService {
         }
 
         // 计算高于用户所在分数区间的总用户数
-        long countHigher = calculateCountHigher(entityInfo.scoreRange, quantileMap);
+        long countHigher = calculateCountHigher(entityInfo.scoreRange.suffix(), quantileMap);
 
         // 计算用户在所在分数区间内的全局排名偏移
         long rankOffset = calculateRankOffsetInRange(entityInfo, leaderboardKey);
@@ -272,7 +275,7 @@ public class RankShowServiceImpl implements RankShowService {
             final int instanceIndex = i;
             CompletableFuture<Long> future = CompletableFuture.supplyAsync(() -> {
                 String zsetKey = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + leaderboardKey +
-                        ":" + instanceIndex + ":" + entityInfo.scoreRange;
+                        ":" + instanceIndex + ":" + entityInfo.scoreRange.suffix();
                 try {
                     // 查询分数严格高于用户的成员数量
                     return redisService.zSetCount(zsetKey, entityInfo.score + 1e-6, Double.MAX_VALUE);
@@ -304,10 +307,10 @@ public class RankShowServiceImpl implements RankShowService {
         double score = entityInfo.score;
 
         // 估算需要的分数范围以获取足够的邻居
-        double scoreBuffer = Math.max(100, score * SCORE_BUFFER_RATIO);
-
-        double minScore = Math.max(0, score - scoreBuffer);
-        double maxScore = score + scoreBuffer;
+        double scoreBuffer = score * SCORE_BUFFER_RATIO;
+        // 防止buffer过小
+        double minScore = Math.min(Math.max(0, score - scoreBuffer), entityInfo.scoreRange.minScore());
+        double maxScore = Math.max(score + scoreBuffer, entityInfo.scoreRange.maxScore());
 
         // 确定涉及的分数区间
         Set<String> involvedRanges = new HashSet<>();
@@ -488,9 +491,9 @@ public class RankShowServiceImpl implements RankShowService {
                 try {
                     List<ZSetMember> members;
                     if (fromTop) {
-                        members = redisService.zSetReverseRangeWithScores(zsetKey, 0, maxCount - 1);
-                    } else {
                         members = redisService.zSetRangeWithScores(zsetKey, 0, maxCount - 1);
+                    } else {
+                        members = redisService.zSetReverseRangeWithScores(zsetKey, 0, maxCount - 1);
                     }
 
                     if (members != null) {
@@ -523,7 +526,7 @@ public class RankShowServiceImpl implements RankShowService {
                         return java.util.stream.Stream.empty();
                     }
                 }).sorted((a, b) -> fromTop ?
-                        Double.compare(b.score, a.score) : Double.compare(a.score, b.score)).toList();
+                        Double.compare(a.score, b.score) : Double.compare(b.score, a.score)).toList();
 
         // 限制数量
         return allMembers.stream().limit(maxCount).collect(Collectors.toList());
@@ -577,15 +580,15 @@ public class RankShowServiceImpl implements RankShowService {
             // 先从缓存获取成员信息
             Object memberObj = redisService.get(memberKey);
 
-            if (memberObj instanceof tiktoc.common.dto.member.MemberVo memberVo) {
+            if (memberObj instanceof MemberVo memberVo) {
                 return new LeaderboardMemberVo(memberVo.memberId(), memberVo.memberName(),
                         member.score.intValue(), globalRank);
             }
 
             // 缓存不存在，从数据库加载
-            tiktoc.mbg.model.UmsMember dbMember = databaseService.loadEntity(member.entityId);
+            UmsMember dbMember = databaseService.loadMember(member.entityId);
             if (dbMember != null) {
-                tiktoc.common.dto.member.MemberVo memberVo = new tiktoc.common.dto.member.MemberVo(dbMember.getId(), dbMember.getUsername());
+                MemberVo memberVo = new MemberVo(dbMember.getId(), dbMember.getUsername());
                 redisService.set(memberKey, memberVo);
                 return new LeaderboardMemberVo(dbMember.getId(), dbMember.getUsername(),
                         member.score.intValue(), globalRank);
@@ -624,13 +627,13 @@ public class RankShowServiceImpl implements RankShowService {
 
         try {
             // 获取用户分数
-            Double score = redisService.zSetScore(zsetKey, String.valueOf(memberId));
+            Double score = redisService.zSetScore(zsetKey, memberId.intValue());
             if (score == null) {
                 return null;
             }
 
             // 获取用户在当前分数区间内的排名（降序，0-based）
-            Long rankInRange = redisService.zSetReverseRank(zsetKey, String.valueOf(memberId));
+            Long rankInRange = redisService.zSetReverseRank(zsetKey, memberId.intValue());
             if (rankInRange == null) {
                 return null;
             }
@@ -641,7 +644,14 @@ public class RankShowServiceImpl implements RankShowService {
                 rangeCount = 0L;
             }
 
-            return new EntityScoreInfo(memberId, score, rangeSuffix, instanceIndex,
+            ConfigService.ScoreRange scoreRange = SCORE_RANGES.getFirst();
+            for (ConfigService.ScoreRange range : SCORE_RANGES) {
+                if (range.suffix().equals(rangeSuffix)) {
+                    scoreRange = range;
+                }
+            }
+
+            return new EntityScoreInfo(memberId, score, scoreRange, instanceIndex,
                     rankInRange.intValue(), rangeCount.intValue());
         } catch (Exception e) {
             log.error("获取用户信息失败: memberId={}, zsetKey={}", memberId, zsetKey, e);
@@ -655,7 +665,7 @@ public class RankShowServiceImpl implements RankShowService {
     private record EntityScoreInfo(
             Long entityId,          // 用户ID
             double score,           // 用户分数
-            String scoreRange,      // 所在分数区间
+            ConfigService.ScoreRange scoreRange,      // 所在分数区间
             int instanceIndex,      // 所在Redis实例索引
             int rankInRange,        // 在分数区间内的排名
             int rangeCount          // 所在实例该分数区间的总用户数

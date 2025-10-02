@@ -43,7 +43,7 @@ public class SendGiftServiceImpl implements SendGiftService {
      * 构建子榜单key
      */
     private static String buildSubKey(Long timestamp, RankTimeGranularity granularity, String scopeKey, Long sessionId) {
-        String subRankKey = scopeKey;
+        String subRankKey = scopeKey + ":";
         if (granularity == RankTimeGranularity.DAILY) {
             // 日榜
             subRankKey += TimestampConverter.toYearMonthDay(timestamp);

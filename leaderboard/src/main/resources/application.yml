@@ -7,18 +7,32 @@ spring:
     pathmatch:
       matching-strategy: ant_path_matcher
   datasource:
-    url: jdbc:mysql://localhost:3306/tt?allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false
-    username: root
-    password: root
-    druid:
-      initial-size: 5 #连接池初始化大小
-      min-idle: 10 #最小空闲连接数
-      max-active: 20 #最大连接数
-      web-stat-filter:
-        exclusions: "*.js,*.gif,*.jpg,*.png,*.css,*.ico,/druid/*" #不统计这些请求数据
-      stat-view-servlet: #访问监控网页的登录用户名和密码
-        login-username: druid
-        login-password: druid
+    relation:
+      url: jdbc:mysql://localhost:3306/tt?allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false
+      username: root
+      password: root
+      druid:
+        initial-size: 5 #连接池初始化大小
+        min-idle: 10 #最小空闲连接数
+        max-active: 20 #最大连接数
+        web-stat-filter:
+          exclusions: "*.js,*.gif,*.jpg,*.png,*.css,*.ico,/druid/*" #不统计这些请求数据
+        stat-view-servlet: #访问监控网页的登录用户名和密码
+          login-username: druid
+          login-password: druid
+    kv:
+      url: jdbc:mysql://localhost:4000/tt?allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false
+      username: root
+      password:
+      druid:
+        initial-size: 5 #连接池初始化大小
+        min-idle: 10 #最小空闲连接数
+        max-active: 20 #最大连接数
+        web-stat-filter:
+          exclusions: "*.js,*.gif,*.jpg,*.png,*.css,*.ico,/druid/*" #不统计这些请求数据
+        stat-view-servlet: #访问监控网页的登录用户名和密码
+          login-username: druid
+          login-password: druid
   data:
     redis:
       host: localhost # Redis服务器地址
@@ -86,7 +100,7 @@ springdoc:
     # 开启api-docs
     enabled: true
   group-configs:
-    - group: 'portal'
+    - group: 'leaderboard'
       packages-to-scan: tiktoc.leaderboard.controller
 sa-token:
   # token名称 (同时也是cookie名称)
@@ -119,7 +133,7 @@ sa-token:
 cache:
   caffeine:
     capacity: 1000000
-  instance: 10
+  instance: 4
   top-n: 5
   show-context-size: 3
   scan-count: 1024
@@ -127,25 +141,5 @@ cache:
 
 
 time-ring-counter:
-  ring-size: 60
+  ring-size: 128
   consumer-threads: 4
-
-
-# Dubbo 相关配置
-dubbo:
-  scan:
-    # Dubbo 服务实现类的扫描基准包
-    base-packages: tiktoc.leaderboard.service.impl
-  protocol:
-    # 协议配置，可配置多个协议
-    name: dubbo # 使用 dubbo 协议
-    port: -1 # dubbo 协议端口，-1 表示随机端口
-  registry:
-    address: nacos://127.0.0.1:8848
-  application:
-    # Dubbo 应用信息，默认等于 spring.application.name
-    name: srv-msg
-    qos-enable: false # Dubbo 3.x 建议关闭 QOS 端口，避免冲突或按需开启并配置端口
-  provider:
-    timeout: 5000 # 服务提供者默认超时时间
-    retries: 2 # 重试次数

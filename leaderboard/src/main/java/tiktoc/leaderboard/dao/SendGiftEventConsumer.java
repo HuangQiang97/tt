@@ -51,7 +51,7 @@ public class SendGiftEventConsumer {
             for (SendGiftEvent event : messages) {
                 // 幂等检查
                 String idempotencyKey = event.getIdempotencyKey();
-                Long roomId = event.getRoomId(); // 修正：使用roomId而不是sessionId
+                Long roomId = event.getRoomId();
                 if (idempotencyCheck(roomId, idempotencyKey)) {
                     // 触发与该礼物相关的多个榜单跟新
                     sendGiftService.updateRankToType(event);

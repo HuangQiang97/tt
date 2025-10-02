@@ -8,6 +8,7 @@ import tiktoc.common.component.TimeRingCounter;
 import tiktoc.common.service.RedisService;
 import tiktoc.leaderboard.component.RankScoreConsumer;
 import tiktoc.leaderboard.dto.RankUpdateEvent;
+import tiktoc.leaderboard.service.DatabaseService;
 import tiktoc.leaderboard.service.UpdateEntityService;
 import tiktoc.leaderboard.service.UpdateLeaderboardService;
 
@@ -19,8 +20,9 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class UpdateLeaderboardServiceImpl implements UpdateLeaderboardService {
     private final RedisService redisService;
-    private final UpdateEntityService cacheService;
+    private final UpdateEntityService updateEntityService;
     private final Map<String, TimeRingCounter> counterMap;
+    private final DatabaseService databaseService;
     // 聚合时间环大小
     @Value("${time-ring-counter.ring-size}")
     private int RING_SIZE;
@@ -29,10 +31,12 @@ public class UpdateLeaderboardServiceImpl implements UpdateLeaderboardService {
     private int CONSUMER_THREADS;
 
     @Autowired
-    public UpdateLeaderboardServiceImpl(RedisService redisService, UpdateEntityService cacheService) {
+    public UpdateLeaderboardServiceImpl(RedisService redisService, UpdateEntityService updateEntityService,
+                                        DatabaseService databaseService) {
         this.redisService = redisService;
-        this.cacheService = cacheService;
+        this.updateEntityService = updateEntityService;
         this.counterMap = new ConcurrentHashMap<>();
+        this.databaseService = databaseService;
     }
 
     @Override
@@ -49,7 +53,11 @@ public class UpdateLeaderboardServiceImpl implements UpdateLeaderboardService {
                     k -> new TimeRingCounter("Leaderboard-Counter-" + leaderboardKey,
                             RING_SIZE,
                             CONSUMER_THREADS,
-                            new RankScoreConsumer(event, redisService, cacheService)));
+                            new RankScoreConsumer(
+                                    event,
+                                    updateEntityService,
+                                    databaseService
+                            )));
             counter.increment(event.getEntry(), event.getScore());
         } catch (Exception e) {
             log.error("Failed to update rank for leaderboard: {}, event: {}", leaderboardKey, event, e);

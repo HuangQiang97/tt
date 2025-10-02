@@ -1,11 +1,14 @@
 package tiktoc.leaderboard.component;
 
 import lombok.extern.slf4j.Slf4j;
-import tiktoc.common.constant.CacheKeyPrefix;
-import tiktoc.common.service.RedisService;
 import tiktoc.leaderboard.dto.RankUpdateEvent;
+import tiktoc.leaderboard.service.DatabaseService;
 import tiktoc.leaderboard.service.UpdateEntityService;
+import tiktoc.mbg.model.LmsLeaderboardData;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -15,22 +18,20 @@ import java.util.function.Consumer;
 @Slf4j
 public class RankScoreConsumer implements Consumer<Map<Long, Integer>> {
 
-    private final RedisService redisService;
     private final UpdateEntityService updateEntityService;
-
+    private final DatabaseService databaseService;
     private final String rankId;
     private final String subRankKey;
     private final String leaderBoardKey;
 
-
     public RankScoreConsumer(RankUpdateEvent event,
-                             RedisService redisService,
-                             UpdateEntityService updateEntityService) {
+                             UpdateEntityService updateEntityService,
+                             DatabaseService databaseService) {
         this.rankId = event.getRankId();
         this.subRankKey = event.getSubRankKey();
         this.leaderBoardKey = event.getLeaderboardKey();
-        this.redisService = redisService;
         this.updateEntityService = updateEntityService;
+        this.databaseService = databaseService;
     }
 
     /**
@@ -39,6 +40,7 @@ public class RankScoreConsumer implements Consumer<Map<Long, Integer>> {
      */
     @Override
     public void accept(Map<Long, Integer> counterMap) {
+
         if (counterMap == null || counterMap.isEmpty()) {
             log.debug("Empty counter map for leaderboard: {}", leaderBoardKey);
             return;
@@ -47,19 +49,33 @@ public class RankScoreConsumer implements Consumer<Map<Long, Integer>> {
         try {
             log.info("Processing {} score updates for leaderboard: {}", counterMap.size(), leaderBoardKey);
 
-            // 判断是否已初始化: 使用第0分片 key
-            String shard0Key = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + leaderBoardKey + ":0";
-            if (!redisService.hasKey(shard0Key)) {
-                log.info("Initializing leaderboard data for key: {}", leaderBoardKey);
-                // 触发从数据库加载
-                updateEntityService.initLeaderboard(leaderBoardKey);
+            // 过滤掉分数增量为0的项
+            Map<Long, Integer> filteredCounterMap = new HashMap<>();
+            for (Map.Entry<Long, Integer> entry : counterMap.entrySet()) {
+                Integer v = entry.getValue();
+                if (v != null && v != 0) {
+                    filteredCounterMap.put(entry.getKey(), v);
+                }
             }
-            // 批量更新到redis及数据库
-            updateEntityService.updateRank(rankId, subRankKey, counterMap);
-            log.debug("Successfully updated scores for leaderboard: {}", leaderBoardKey);
+
+            if (filteredCounterMap.isEmpty()) {
+                log.debug("No non-zero score updates for leaderboard: {}", leaderBoardKey);
+                return;
+            }
+
+            // 使用原子性增量更新到数据库，避免并发问题
+            databaseService.incrementScores(rankId, subRankKey, filteredCounterMap);
+
+            // 批量加载更新后的实体
+            List<Long> entityIds = new ArrayList<>(filteredCounterMap.keySet());
+            List<LmsLeaderboardData> updatedData = databaseService.loadEntities(rankId, subRankKey, entityIds);
+
+            // 批量更新到redis
+            updateEntityService.updateRank(rankId, subRankKey, updatedData);
+            log.debug("Successfully upserted {} entities (requested {}, filtered {}) for leaderboard: {}",
+                    updatedData.size(), counterMap.size(), filteredCounterMap.size(), leaderBoardKey);
         } catch (Exception e) {
-            log.error("Failed to process score updates for leaderboard: {}, counterMap: {}",
-                    leaderBoardKey, counterMap, e);
+            log.error("Failed to process score updates for leaderboard: {}, counterMap size: {}", leaderBoardKey, counterMap.size(), e);
             throw e;
         }
     }

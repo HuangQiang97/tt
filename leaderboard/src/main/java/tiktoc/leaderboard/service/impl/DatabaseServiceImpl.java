@@ -1,7 +1,10 @@
 package tiktoc.leaderboard.service.impl;
 
+import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tiktoc.common.constant.RankDimension;
 import tiktoc.common.constant.RankEntry;
 import tiktoc.common.constant.RankTimeGranularity;
@@ -20,19 +23,22 @@ import java.util.*;
 public class DatabaseServiceImpl implements DatabaseService {
     private final LmsLeaderboardConfigMapper configMapper;
     private final LmsLeaderboardRuleMapper ruleMapper;
-
-    private final LmsLeaderboardDataMapper dataMapper;
     private final UmsMemberMapper memberMapper;
+    private final SqlSessionTemplate kvSqlSessionTemplate;
+    private final SqlSessionTemplate relationSqlSessionTemplate;
+
 
     @Autowired
     public DatabaseServiceImpl(LmsLeaderboardConfigMapper configMapper,
-                               LmsLeaderboardDataMapper dataMapper,
                                UmsMemberMapper memberMapper,
-                               LmsLeaderboardRuleMapper ruleMapper) {
+                               LmsLeaderboardRuleMapper ruleMapper,
+                               @Qualifier("kvSqlSessionTemplate") SqlSessionTemplate kvSqlSessionTemplate,
+                               @Qualifier("relationSqlSessionTemplate") SqlSessionTemplate relationSqlSessionTemplate) {
+        this.relationSqlSessionTemplate = relationSqlSessionTemplate;
         this.configMapper = configMapper;
-        this.dataMapper = dataMapper;
         this.memberMapper = memberMapper;
         this.ruleMapper = ruleMapper;
+        this.kvSqlSessionTemplate = kvSqlSessionTemplate;
     }
 
     @Override
@@ -59,7 +65,7 @@ public class DatabaseServiceImpl implements DatabaseService {
             }
             config.setTriggerEvents(triggerEvents);
             // 单一维度键（不是列表）
-            RankDimension dimensionKey = RankDimension.valueOf(lmsLeaderboardConfig.getDimensionKey());
+            RankDimension dimensionKey = RankDimension.valueOf(lmsLeaderboardConfig.getDimensionKeys());
             config.setDimensionKey(dimensionKey);
             // 时间粒度
             Set<RankTimeGranularity> timeGranularity = new HashSet<>();
@@ -82,6 +88,10 @@ public class DatabaseServiceImpl implements DatabaseService {
 
     @Override
     public List<LmsLeaderboardData> loadLeaderBoardData(String rankId, String subRankKey) {
+        // 使用第二个数据源
+//        LmsLeaderboardDataMapper dataMapper = kvSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
+        LmsLeaderboardDataMapper dataMapper = relationSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
+
         LmsLeaderboardDataExample example = new LmsLeaderboardDataExample();
         example.createCriteria().andSubRankKeyEqualTo(subRankKey).andRankIdEqualTo(rankId);
         List<LmsLeaderboardData> leaderboardData = dataMapper.selectByExample(example);
@@ -90,27 +100,54 @@ public class DatabaseServiceImpl implements DatabaseService {
         return leaderboardData;
     }
 
+
     @Override
-    public void updateLeaderBoardData(List<LmsLeaderboardData> leaderboardDataList) {
-        for (LmsLeaderboardData data : leaderboardDataList) {
-            LmsLeaderboardDataExample example = new LmsLeaderboardDataExample();
-            example.createCriteria()
-                    .andRankIdEqualTo(data.getRankId())
-                    .andSubRankKeyEqualTo(data.getSubRankKey())
-                    .andEntityIdEqualTo(data.getEntityId());
-            List<LmsLeaderboardData> existingData = dataMapper.selectByExample(example);
-            if (existingData.isEmpty()) {
-                dataMapper.insert(data);
-            } else {
-                dataMapper.updateByExampleSelective(data, example);
-            }
+    public UmsMember loadMember(Long memberId) {
+        UmsMemberExample example = new UmsMemberExample();
+        example.createCriteria().andIdEqualTo(memberId);
+        List<UmsMember> members = memberMapper.selectByExample(example);
+        if (members.isEmpty()) {
+            return null;
         }
+        return members.getFirst();
     }
 
     @Override
-    public UmsMember loadEntity(Long memberId) {
-        UmsMemberExample example = new UmsMemberExample();
-        example.createCriteria().andIdEqualTo(memberId);
-        return memberMapper.selectByExample(example).getFirst();
+//    @Transactional(transactionManager = "kvTransactionManager")
+    @Transactional(transactionManager = "relationTransactionManager")
+    public void incrementScores(String rankId, String subRankKey, Map<Long, Integer> scoreIncrements) {
+        // 批量过滤0并构造参数
+        if (scoreIncrements == null || scoreIncrements.isEmpty()) {
+            return;
+        }
+        List<ScoreIncrementParam> items = new ArrayList<>(scoreIncrements.size());
+        for (Map.Entry<Long, Integer> e : scoreIncrements.entrySet()) {
+            Integer inc = e.getValue();
+            if (inc != null && inc != 0) {
+                items.add(new ScoreIncrementParam(e.getKey(), inc.longValue()));
+            }
+        }
+        if (items.isEmpty()) {
+            return;
+        }
+        LmsLeaderboardDataMapper dataMapper = relationSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
+        Date updateTime = new Date();
+        // 批量 UPSERT
+        dataMapper.batchIncrementScoreOrInsert(rankId, subRankKey, items, updateTime);
+    }
+
+    @Override
+    public List<LmsLeaderboardData> loadEntities(String rankId, String subRankKey, List<Long> entityIds) {
+        if (entityIds == null || entityIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        LmsLeaderboardDataMapper dataMapper = relationSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
+        LmsLeaderboardDataExample example = new LmsLeaderboardDataExample();
+        example.createCriteria()
+                .andRankIdEqualTo(rankId)
+                .andSubRankKeyEqualTo(subRankKey)
+                .andEntityIdIn(entityIds);
+        return dataMapper.selectByExample(example);
     }
 }
+

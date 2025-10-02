@@ -4,8 +4,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.data.redis.serializer.RedisSerializer;
+import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.scripting.support.ResourceScriptSource;
 import org.springframework.stereotype.Service;
 import tiktoc.common.constant.CacheKeyPrefix;
@@ -40,19 +43,21 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
             Long.class);
     private final DatabaseService databaseService;
     private final RedisService redisService;
+    private final RedisTemplate<String, Object> redisTemplate;
     private DefaultRedisScript<Long> UPDATE_SCORE_SCRIPT;
     // redis实例数量
     @Value("${cache.instance}")
     private Integer INSTANCE_COUNT;
 
     @Autowired
-    public UpdateEntityServiceImpl(DatabaseService databaseService, RedisService redisService) {
+    public UpdateEntityServiceImpl(DatabaseService databaseService, RedisService redisService, RedisTemplate<String, Object> redisTemplate) {
         this.databaseService = databaseService;
         this.redisService = redisService;
+        this.redisTemplate = redisTemplate;
     }
 
     /**
-     * 加载用于直播限流的Lua脚本。
+     * 加载用于更新榜单成员的Lua脚本。
      */
     @PostConstruct
     public void init() {
@@ -63,24 +68,24 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
     }
 
     @Override
-    public void updateRank(String rankId, String sunKey, Map<Long, Integer> counterMap) {
-        String leaderBoardKey = rankId + SEPARATOR + sunKey;
+    public void updateRank(String rankId, String subKey, List<LmsLeaderboardData> updates) {
+        String leaderBoardKey = rankId + SEPARATOR + subKey;
         try {
-            log.info("开始更新排行榜数据: {}, 更新成员数: {}", leaderBoardKey, counterMap.size());
+            log.info("开始更新排行榜数据: {}, 更新成员数: {}", leaderBoardKey, updates.size());
 
             // 数据回源检查
             if (!inCache(leaderBoardKey)) {
                 log.info("榜单 {} 在缓存中不存在，尝试从数据库加载", leaderBoardKey);
                 try {
                     // 尝试从数据库初始化榜单数据
-                    initLeaderboard(leaderBoardKey);
+                    initLeaderboard(rankId, subKey, leaderBoardKey);
                 } catch (Exception e) {
                     log.warn("新榜单：{}", leaderBoardKey, e);
                 }
             }
 
             // 按EntityID哈希分组到不同Redis实例
-            Map<Integer, List<EntityUpdateRequest>> instanceGroups = groupEntitiesByHash(counterMap, leaderBoardKey);
+            Map<Integer, List<EntityUpdateRequest>> instanceGroups = groupEntitiesByHash(updates, leaderBoardKey);
 
             // 并行处理各个Redis实例的更新操作
             instanceGroups.entrySet().parallelStream().forEach(entry -> {
@@ -89,7 +94,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
                 processInstanceUpdates(leaderBoardKey, instanceIndex, requests);
             });
 
-            log.info("排行榜更新完成: {}, 更新成员数: {}", leaderBoardKey, counterMap.size());
+            log.info("排行榜更新完成: {}, 更新成员数: {}", leaderBoardKey, updates.size());
         } catch (Exception e) {
             log.error("更新排行榜数据失败: {}", leaderBoardKey, e);
             throw new ApiException(ResultCode.INTERNAL_SERVER_ERROR);
@@ -120,7 +125,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
      * 初始化榜单数据
      */
     @Override
-    public void initLeaderboard(String leaderBoardKey) {
+    public void initLeaderboard(String rankId, String subKey, String leaderBoardKey) {
         // 获取分布式锁
         String lockKey = CacheKeyPrefix.LEADERBOARD_INIT_LOCK_PREDIX + leaderBoardKey;
         String lockValue = Thread.currentThread().getName() + UUID.randomUUID();
@@ -129,7 +134,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
         try {
             // 双重检查锁
             if (!inCache(leaderBoardKey)) {
-                doInitLeaderboard(leaderBoardKey);
+                doInitLeaderboard(rankId, subKey, leaderBoardKey);
             }
         } finally {
             releaseDistributedLock(lockKey, lockValue);
@@ -139,18 +144,8 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
     /**
      * 初始化榜单数据
      */
-    private void doInitLeaderboard(String leaderBoardKey) {
+    private void doInitLeaderboard(String rankId, String subKey, String leaderBoardKey) {
         log.info("开始初始化榜单数据: {}", leaderBoardKey);
-
-        // 解析leaderBoardKey获取rankId和subKey
-        String[] parts = leaderBoardKey.split(SEPARATOR);
-        if (parts.length < 2) {
-            log.warn("无法从leaderBoardKey解析rankId和subKey: {}", leaderBoardKey);
-            return;
-        }
-
-        String rankId = parts[0];
-        String subKey = parts[1];
         // 从数据库加载数据，降序排列
         List<LmsLeaderboardData> leaderBoardRecord = databaseService.loadLeaderBoardData(rankId, subKey);
 
@@ -193,7 +188,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
 
         for (LmsLeaderboardData record : instanceData) {
             long score = record.getScore();
-            ConfigService.ScoreRange targetRange = findScoreRange(score);
+            ConfigService.ScoreRange targetRange = findScoreRangeByScore(score);
 
             scoreRangeGroups.computeIfAbsent(targetRange.suffix(), k -> new ArrayList<>()).add(record);
             entityLocationMap.put(record.getEntityId(), targetRange.suffix());
@@ -221,7 +216,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
                 connection.hashCommands().hSet(
                         entityLocationKey.getBytes(),
                         String.valueOf(locationEntry.getKey()).getBytes(),
-                        locationEntry.getValue().getBytes()
+                        ("\"" + locationEntry.getValue() + "\"").getBytes()
                 );
             }
 
@@ -234,26 +229,24 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
     /**
      * 根据EntityID哈希将实体分组到不同Redis实例
      */
-    private Map<Integer, List<EntityUpdateRequest>> groupEntitiesByHash(Map<Long, Integer> counterMap, String leaderBoardKey) {
+    private Map<Integer, List<EntityUpdateRequest>> groupEntitiesByHash(List<LmsLeaderboardData> updates, String leaderBoardKey) {
         Map<Integer, List<EntityUpdateRequest>> instanceGroups = new HashMap<>();
         String entityLocationKey = CacheKeyPrefix.LEADERBOARD_MEMBER_LOCATION_PREDIX + leaderBoardKey;
 
-        for (Map.Entry<Long, Integer> entry : counterMap.entrySet()) {
-            Long entityId = entry.getKey();
-            Integer increment = entry.getValue();
-
+        for (LmsLeaderboardData entity : updates) {
+            Long entityId = entity.getEntityId();
             // 计算EntityID的哈希值，路由到固定Redis实例
             int instanceIndex = calculateEntityHash(entityId) % INSTANCE_COUNT;
 
             // 获取当前分数和所在ZSET
-            EntityCurrentState currentState = getEntityCurrentState(leaderBoardKey, instanceIndex, entityId);
+            ConfigService.ScoreRange oldRange = getEntityOldRange(leaderBoardKey, entityId);
 
-            // 计算新分数和目标ZSET
-            int newScore = currentState.currentScore + increment;
-            ConfigService.ScoreRange targetRange = findScoreRange(newScore);
+            // 计算目标ZSET
+            Long newScore = entity.getScore();
+            ConfigService.ScoreRange newRange = findScoreRangeByScore(newScore);
 
             EntityUpdateRequest request = new EntityUpdateRequest(
-                    entityId, increment, currentState, targetRange, entityLocationKey);
+                    entityId, newScore, oldRange, newRange, entityLocationKey);
 
             instanceGroups.computeIfAbsent(instanceIndex, k -> new ArrayList<>()).add(request);
         }
@@ -272,25 +265,17 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
     /**
      * 获取实体当前分数和所在ZSET
      */
-    private EntityCurrentState getEntityCurrentState(String leaderBoardKey, int instanceIndex, Long entityId) {
-        String instanceKeyPrefix = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + leaderBoardKey + SEPARATOR + instanceIndex + SEPARATOR;
+    private ConfigService.ScoreRange getEntityOldRange(String leaderBoardKey, Long entityId) {
         String entityLocationKey = CacheKeyPrefix.LEADERBOARD_MEMBER_LOCATION_PREDIX + leaderBoardKey;
+        // 从位置映射中获取当前所在ZSET
+        String oldZSetSuffix = (String) redisService.hGet(entityLocationKey, String.valueOf(entityId));
 
-        // 尝试从位置映射中获取当前所在ZSET
-        String currentZSetSuffix = (String) redisService.hGet(entityLocationKey, String.valueOf(entityId));
-
-        if (currentZSetSuffix != null) {
-            String currentZSetKey = instanceKeyPrefix + currentZSetSuffix;
-            Double score = redisService.zSetScore(currentZSetKey, String.valueOf(entityId));
-            if (score != null) {
-                ConfigService.ScoreRange currentRange = findScoreRangeBySuffix(currentZSetSuffix);
-                return new EntityCurrentState(score.intValue(), currentRange, currentZSetKey);
-            }
+        if (oldZSetSuffix != null) {
+            return findScoreRangeBySuffix(oldZSetSuffix);
         }
 
         // 新实体，默认分数为0
-        ConfigService.ScoreRange defaultRange = SCORE_RANGES.getFirst(); // 0-1000
-        return new EntityCurrentState(0, defaultRange, instanceKeyPrefix + defaultRange.suffix());
+        return SCORE_RANGES.getFirst(); // 0-1000
     }
 
     /**
@@ -301,18 +286,28 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
 
         for (EntityUpdateRequest request : requests) {
             try {
-                String currentZSetKey = request.currentState.currentZSetKey;
-                String targetZSetKey = instanceKeyPrefix + request.targetRange.suffix();
+                String oldZSetKey = instanceKeyPrefix + request.oldRange.suffix();
+                String newZSetKey = instanceKeyPrefix + request.newRange.suffix();
 
                 // 执行Lua脚本进行原子性更新
-                Long result = redisService.executeScript(
-                        UPDATE_SCORE_SCRIPT,
-                        Collections.singletonList(String.valueOf(request.entityId)),
-                        String.valueOf(request.increment),
-                        currentZSetKey,
-                        targetZSetKey,
+                List<String> keys = Collections.singletonList(String.valueOf(request.entityId));
+                Object[] args = {
+                        String.valueOf(request.newScore),
+                        oldZSetKey,
+                        newZSetKey,
                         request.entityLocationKey,
-                        request.targetRange.suffix()
+                        // 包装成JSON字符串
+                        "\"" + request.newRange.suffix() + "\""
+                };
+
+                // 避免默认的JSON序列化器
+                @SuppressWarnings("unchecked")
+                Long result = redisTemplate.execute(
+                        UPDATE_SCORE_SCRIPT,
+                        StringRedisSerializer.UTF_8, // argsSerializer: 强制使用字符串序列化器处理参数
+                        (RedisSerializer<Long>) redisTemplate.getValueSerializer(),
+                        keys,
+                        args
                 );
 
                 log.debug("实体 {} 更新结果: {}", request.entityId, result);
@@ -326,7 +321,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
     /**
      * 根据分数查找对应的分数区间
      */
-    private ConfigService.ScoreRange findScoreRange(double score) {
+    private ConfigService.ScoreRange findScoreRangeByScore(double score) {
         for (ConfigService.ScoreRange range : SCORE_RANGES) {
             if (score >= range.minScore() && score <= range.maxScore()) {
                 return range;
@@ -377,23 +372,15 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
 
 
     /**
-     * 实体当前状态
-     */
-    private record EntityCurrentState(int currentScore, ConfigService.ScoreRange currentRange,
-                                      String currentZSetKey) {
-    }
-
-    /**
      * 实体更新请求
      */
     private record EntityUpdateRequest(
             Long entityId,
-            Integer increment,
-            EntityCurrentState currentState,
-            ConfigService.ScoreRange targetRange,
+            Long newScore,
+            ConfigService.ScoreRange oldRange,
+            ConfigService.ScoreRange newRange,
             String entityLocationKey
     ) {
     }
-
 
 }

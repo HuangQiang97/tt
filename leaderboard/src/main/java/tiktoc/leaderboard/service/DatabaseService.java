@@ -6,6 +6,7 @@ import tiktoc.mbg.model.LmsLeaderboardRule;
 import tiktoc.mbg.model.UmsMember;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 榜单数据库服务接口
@@ -24,15 +25,21 @@ public interface DatabaseService {
     /**
      * 从数据库加载榜单成员数据
      */
-    List<LmsLeaderboardData> loadLeaderBoardData(String rankId, String sunKey);
+    List<LmsLeaderboardData> loadLeaderBoardData(String rankId, String subKey);
 
-    /**
-     * 更新榜单成员数据
-     */
-    void updateLeaderBoardData(List<LmsLeaderboardData> leaderboardDataList);
 
     /**
      * 从数据库加载用户基本信息用于展示
      */
-    UmsMember loadEntity(Long memberId);
+    UmsMember loadMember(Long memberId);
+
+    /**
+     * 原子性增量更新榜单分数，避免并发问题
+     */
+    void incrementScores(String rankId, String subRankKey, Map<Long, Integer> scoreIncrements);
+
+    /**
+     * 批量加载指定实体（更新后一次性回写 Redis 用）
+     */
+    List<LmsLeaderboardData> loadEntities(String rankId, String subRankKey, List<Long> entityIds);
 }

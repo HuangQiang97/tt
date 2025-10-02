@@ -8,15 +8,15 @@ import java.util.Arrays;
 import java.util.List;
 
 public interface ConfigService {
-    public static final String SEPARATOR = ":";
-    public static final int LOCK_TIMEOUT_SECONDS = 3;
+    String SEPARATOR = ":";
+    int LOCK_TIMEOUT_SECONDS = 3;
     // 分数区间配置
-    public static final List<ConfigServiceImpl.ScoreRange> SCORE_RANGES = Arrays.asList(
-            new ConfigServiceImpl.ScoreRange(0, 1000, "0-1000"),
-            new ConfigServiceImpl.ScoreRange(1001, 5000, "1001-5000"),
-            new ConfigServiceImpl.ScoreRange(5001, 10000, "5001-10000"),
-            new ConfigServiceImpl.ScoreRange(10001, 20000, "10001-20000"),
-            new ConfigServiceImpl.ScoreRange(20001, Long.MAX_VALUE, "20001-max")
+    List<ConfigServiceImpl.ScoreRange> SCORE_RANGES = Arrays.asList(
+            new ConfigServiceImpl.ScoreRange(0, 100, "[0-100]"),
+            new ConfigServiceImpl.ScoreRange(101, 200, "[101-200]"),
+            new ConfigServiceImpl.ScoreRange(201, 300, "[201-300]"),
+            new ConfigServiceImpl.ScoreRange(301, 400, "[301-400]"),
+            new ConfigServiceImpl.ScoreRange(401, Long.MAX_VALUE, "[401-MAX]")
     );
 
     /**
@@ -32,6 +32,6 @@ public interface ConfigService {
     /**
      * 分数区间配置
      */
-    public record ScoreRange(long minScore, long maxScore, String suffix) {
+    record ScoreRange(long minScore, long maxScore, String suffix) {
     }
 }

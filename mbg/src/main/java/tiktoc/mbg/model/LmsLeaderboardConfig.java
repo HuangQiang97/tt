@@ -1,7 +1,6 @@
 package tiktoc.mbg.model;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.io.Serializable;
 import java.util.Date;
 
@@ -18,7 +17,17 @@ public class LmsLeaderboardConfig implements Serializable {
     @Schema(title = "榜单状态, 1:启用, 0:禁用")
     private Boolean status;
 
-    private static final long serialVersionUID = 1L;
+    @Schema(title = "触发榜单更新的事件类型列表")
+    private String triggerEvents;
+
+    @Schema(title = "榜单统计主体类型")
+    private String entityType;
+
+    @Schema(title = "构成子榜单的维度键列表")
+    private String dimensionKeys;
+
+    @Schema(title = "时间粒度列表")
+    private String timeGranularities;
 
     @Schema(title = "创建时间")
     private Date createTime;
@@ -26,15 +35,7 @@ public class LmsLeaderboardConfig implements Serializable {
     @Schema(title = "最后更新时间")
     private Date updateTime;
 
-    @Schema(title = "触发榜单更新的事件类型列表")
-    private String triggerEvents;
-    @Schema(title = "榜单统计主体类型")
-    private String entityType;
-
-    @Schema(title = "时间粒度列表")
-    private String timeGranularities;
-    @Schema(title = "构成子榜单的维度键")
-    private String dimensionKey;
+    private static final long serialVersionUID = 1L;
 
     public Long getId() {
         return id;
@@ -68,12 +69,36 @@ public class LmsLeaderboardConfig implements Serializable {
         this.status = status;
     }
 
+    public String getTriggerEvents() {
+        return triggerEvents;
+    }
+
+    public void setTriggerEvents(String triggerEvents) {
+        this.triggerEvents = triggerEvents;
+    }
+
     public String getEntityType() {
         return entityType;
     }
 
     public void setEntityType(String entityType) {
         this.entityType = entityType;
+    }
+
+    public String getDimensionKeys() {
+        return dimensionKeys;
+    }
+
+    public void setDimensionKeys(String dimensionKeys) {
+        this.dimensionKeys = dimensionKeys;
+    }
+
+    public String getTimeGranularities() {
+        return timeGranularities;
+    }
+
+    public void setTimeGranularities(String timeGranularities) {
+        this.timeGranularities = timeGranularities;
     }
 
     public Date getCreateTime() {
@@ -92,30 +117,6 @@ public class LmsLeaderboardConfig implements Serializable {
         this.updateTime = updateTime;
     }
 
-    public String getTriggerEvents() {
-        return triggerEvents;
-    }
-
-    public void setTriggerEvents(String triggerEvents) {
-        this.triggerEvents = triggerEvents;
-    }
-
-    public String getDimensionKey() {
-        return dimensionKey;
-    }
-
-    public void setDimensionKey(String dimensionKey) {
-        this.dimensionKey = dimensionKey;
-    }
-
-    public String getTimeGranularities() {
-        return timeGranularities;
-    }
-
-    public void setTimeGranularities(String timeGranularities) {
-        this.timeGranularities = timeGranularities;
-    }
-
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
@@ -126,12 +127,12 @@ public class LmsLeaderboardConfig implements Serializable {
         sb.append(", rankId=").append(rankId);
         sb.append(", rankName=").append(rankName);
         sb.append(", status=").append(status);
+        sb.append(", triggerEvents=").append(triggerEvents);
         sb.append(", entityType=").append(entityType);
+        sb.append(", dimensionKeys=").append(dimensionKeys);
+        sb.append(", timeGranularities=").append(timeGranularities);
         sb.append(", createTime=").append(createTime);
         sb.append(", updateTime=").append(updateTime);
-        sb.append(", triggerEvents=").append(triggerEvents);
-        sb.append(", dimensionKey=").append(dimensionKey);
-        sb.append(", timeGranularities=").append(timeGranularities);
         sb.append(", serialVersionUID=").append(serialVersionUID);
         sb.append("]");
         return sb.toString();
