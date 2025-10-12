@@ -2,11 +2,11 @@
 create table tt.mms_bullet_message
 (
     id          varchar(128) null comment '消息ID',
-    room_id     bigint    null comment '房间ID',
-    member_id   bigint    null comment '用户ID',
+    room_id     bigint       null comment '房间ID',
+    member_id   bigint       null comment '用户ID',
     content     varchar(512) null comment '弹幕内容',
-    message_at  int       null comment '消息发送时刻(秒级)',
-    create_time timestamp null comment '创建时间'
+    message_at  int          null comment '消息发送时刻(秒级)',
+    create_time timestamp    null comment '创建时间'
 ) comment '弹幕消息表' collate = utf8mb4_unicode_ci;
 
 -- 弹幕消息聚合展示表
@@ -24,7 +24,7 @@ create table tt.pms_post
     id         bigint unsigned auto_increment comment '动态ID'
         primary key,
     member_id  bigint unsigned                     not null comment '用户ID',
-    content text null comment '动态文本内容',
+    content    text                                null comment '动态文本内容',
     created_at timestamp default CURRENT_TIMESTAMP not null comment '创建时间'
 ) comment '动态内容表' collate = utf8mb4_unicode_ci;
 
@@ -40,7 +40,7 @@ create table tt.pms_post_counter
     like_count     bigint unsigned default '0'               not null comment '点赞数',
     comment_count  bigint unsigned default '0'               not null comment '评论数',
     forward_count  bigint unsigned default '0'               not null comment '转发数',
-    last_synced_at timestamp default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment '最后同步时间'
+    last_synced_at timestamp       default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment '最后同步时间'
 ) comment '动态计数器备份表' collate = utf8mb4_unicode_ci;
 
 -- 动态点赞表
@@ -59,18 +59,18 @@ create index idx_member_id_created_at
 -- 关注者关系表
 create table tt.ums_followed
 (
-    id    varchar(128) not null comment '关系ID'
+    id          varchar(128)                       not null comment '关系ID'
         primary key,
-    state smallint     not null comment '关系状态',
+    state       smallint                           not null comment '关系状态',
     update_time datetime default CURRENT_TIMESTAMP null comment '更新时间'
 ) comment '关注者关系表' collate = utf8mb4_unicode_ci;
 
 -- 关注中关系表
 create table tt.ums_following
 (
-    id    varchar(128) not null comment '关系ID'
+    id          varchar(128)                       not null comment '关系ID'
         primary key,
-    state smallint     not null comment '关系状态',
+    state       smallint                           not null comment '关系状态',
     update_time datetime default CURRENT_TIMESTAMP null comment '更新时间'
 ) comment '关注中关系表' collate = utf8mb4_unicode_ci;
 
@@ -80,8 +80,8 @@ create table tt.ums_member
         primary key,
     username    varchar(64) null comment '用户名',
     password    varchar(64) null comment '密码',
-    status      int      null comment '帐号启用状态:0->禁用；1->启用',
-    create_time datetime null comment '注册时间',
+    status      int         null comment '帐号启用状态:0->禁用；1->启用',
+    create_time datetime    null comment '注册时间',
     phone       varchar(64) null comment '手机号',
     constraint idx_username
         unique (username)
@@ -129,30 +129,30 @@ create table tt.vms_video
 (
     id          bigint auto_increment comment '主键id'
         primary key,
-    member_id   bigint       null comment '所属用户',
-    file_id     varchar(255) null comment '物理文件id',
+    member_id   bigint        null comment '所属用户',
+    file_id     varchar(255)  null comment '物理文件id',
     md5         varchar(1024) null comment 'md5',
-    state       int          null comment '状态：0=上传中，1=处理完成',
-    create_time datetime     null comment '日期'
+    state       int           null comment '状态：0=上传中，1=处理完成',
+    create_time datetime      null comment '日期'
 );
 
 create table tt.vms_video_chunk
 (
     id       bigint auto_increment comment '视频版本id'
         primary key,
-    file_id  varchar(255) null comment '所属物理文件id',
-    chunk_no int          null comment '分段id',
+    file_id  varchar(255)  null comment '所属物理文件id',
+    chunk_no int           null comment '分段id',
     url      varchar(1024) null comment '对象存储地址',
-    status   int          null comment '状态：00=未上传，01=正在上传，11=正在编码，10=处理完成'
+    status   int           null comment '状态：00=未上传，01=正在上传，11=正在编码，10=处理完成'
 );
 
 create table tt.vms_video_resolution
 (
     id           bigint auto_increment comment '主键'
         primary key,
-    file_id    varchar(255) null comment '所属物理文件',
-    chunk_no   int          null comment '分片id',
-    resolution varchar(255) null comment '分辨率',
+    file_id      varchar(255)  null comment '所属物理文件',
+    chunk_no     int           null comment '分片id',
+    resolution   varchar(255)  null comment '分辨率',
     video_url    varchar(1024) null comment '视频url',
     cover_url    varchar(1024) null comment '封面url',
     subtitle_url varchar(1024) null comment '字幕url'
@@ -175,12 +175,12 @@ CREATE TABLE `tt.lms_leaderboard_config`
 );
 CREATE TABLE `tt.lms_leaderboard_data`
 (
-    `rank_id`      VARCHAR(64)     NOT NULL COMMENT '榜单业务唯一标识，leaderboard_config.rank_id',
-    `sub_rank_key` VARCHAR(255)    NOT NULL COMMENT '子榜单唯一键, 由维度和时间拼接而成',
-    `entity_id`    BIGINT UNSIGNED NOT NULL COMMENT '上榜实体ID',
-    `score`        BIGINT          NOT NULL DEFAULT '0' COMMENT '当前总积分',
-    `rank`         INT UNSIGNED    NOT NULL DEFAULT '0' COMMENT '排名快照',
-    `update_time`  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `rank_id`      VARCHAR(64)      NOT NULL COMMENT '榜单业务唯一标识，leaderboard_config.rank_id',
+    `sub_rank_key` VARCHAR(255)     NOT NULL COMMENT '子榜单唯一键, 由维度和时间拼接而成',
+    `entity_id`    BIGINT UNSIGNED  NOT NULL COMMENT '上榜实体ID',
+    `score`        DOUBLE PRECISION NOT NULL DEFAULT '0' COMMENT '当前总积分',
+    `rank`         INT UNSIGNED     NOT NULL DEFAULT '0' COMMENT '排名快照',
+    `update_time`  DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`rank_id`, `sub_rank_key`, `entity_id`),
     KEY `idx_rank_score` (`rank_id`, `sub_rank_key`, `score` DESC) COMMENT '用于快速查询特定子榜单的排序'
 );

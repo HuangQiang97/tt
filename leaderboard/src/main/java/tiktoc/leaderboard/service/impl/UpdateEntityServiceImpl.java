@@ -187,7 +187,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
         Map<Long, String> entityLocationMap = new HashMap<>();
 
         for (LmsLeaderboardData record : instanceData) {
-            long score = record.getScore();
+            Double score = record.getScore();
             ConfigService.ScoreRange targetRange = findScoreRangeByScore(score);
 
             scoreRangeGroups.computeIfAbsent(targetRange.suffix(), k -> new ArrayList<>()).add(record);
@@ -242,7 +242,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
             ConfigService.ScoreRange oldRange = getEntityOldRange(leaderBoardKey, entityId);
 
             // 计算目标ZSET
-            Long newScore = entity.getScore();
+            double newScore = entity.getScore();
             ConfigService.ScoreRange newRange = findScoreRangeByScore(newScore);
 
             EntityUpdateRequest request = new EntityUpdateRequest(
@@ -323,7 +323,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
      */
     private ConfigService.ScoreRange findScoreRangeByScore(double score) {
         for (ConfigService.ScoreRange range : SCORE_RANGES) {
-            if (score >= range.minScore() && score <= range.maxScore()) {
+            if (score >= range.minScore() && score < range.maxScore()) {
                 return range;
             }
         }
@@ -376,7 +376,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
      */
     private record EntityUpdateRequest(
             Long entityId,
-            Long newScore,
+            Double newScore,
             ConfigService.ScoreRange oldRange,
             ConfigService.ScoreRange newRange,
             String entityLocationKey

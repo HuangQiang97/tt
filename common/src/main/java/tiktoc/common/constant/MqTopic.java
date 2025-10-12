@@ -31,7 +31,8 @@ public class MqTopic {
     // 排行榜
     public static final String SEND_GIFT_EVENT_TOPIC = "SEND_GIFT_EVENT_TOPIC";
     public static final String UPDATE_RANK_EVENT_TOPIC = "UPDATE_RANK_EVENT_TOPIC";
-        public static final String BATCH_UPDATE_RANK_EVENT_TOPIC = "BATCH_UPDATE_RANK_EVENT_TOPIC";
+    public static final String BATCH_UPDATE_RANK_EVENT_TOPIC = "BATCH_UPDATE_RANK_EVENT_TOPIC";
+
     private MqTopic() {
 
     }

@@ -168,6 +168,7 @@ public class AggregateServiceImpl implements AggregateService {
         for (int i = 0; i < members.size(); i++) {
             ZSetMember member = members.get(i);
             int rank = i + 1;
+            // 展示时去掉分数小数的时间编码部分
             LeaderboardMemberVo memberVo = createLeaderboardMemberVo(
                     member.getValue(), member.getScore().intValue(), rank);
             result.add(memberVo);

@@ -6,12 +6,11 @@ WebSocket 测试脚本
 import json
 import random
 import requests
-import websocket  # 需要: pip install websocket-client
+import struct
 import threading
 import time
-import struct
-import ssl
 import uuid
+import websocket  # 需要: pip install websocket-client
 from kafka import KafkaProducer  # 需要: pip install kafka-python
 
 
@@ -32,7 +31,7 @@ def api_request(method, url, token=None, headers=None, params=None, body=None):
     request_headers = headers.copy() if headers else {}
     if token:
         request_headers['Authorization'] = f'Bearer {token}'
-    
+
     # 如果是 POST 且 body 存在，确保 Content-Type
     if method.upper() == 'POST' and body and 'Content-Type' not in request_headers:
         request_headers['Content-Type'] = 'application/json'
@@ -71,46 +70,46 @@ def api_request(method, url, token=None, headers=None, params=None, body=None):
 
 
 def test_video_msg_api():
-
     for _ in range(1):
         post_result = api_request(
             method='POST',
             url="http://localhost:19900/srv-msg/msg/video",
-            token="eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJNZW1iZXJMb2dpbiIsImxvZ2luSWQiOjMsInJuU3RyIjoidTZMVnRTeEp2WFhjeFVWZWVsNWNiVEtFektaMFgwSDgifQ.dr15hwQlXz3ygAG0L5KrjFAmGeB24aUe-PSEaGxmY04", 
+            token="eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJNZW1iZXJMb2dpbiIsImxvZ2luSWQiOjMsInJuU3RyIjoidTZMVnRTeEp2WFhjeFVWZWVsNWNiVEtFektaMFgwSDgifQ.dr15hwQlXz3ygAG0L5KrjFAmGeB24aUe-PSEaGxmY04",
             body={
                 "type": "PUSH_MSG_VIDEO_ROOM",
                 "speed": 1,
                 "room": "999",
-                "messageAt": str(random.randint(1, 128*60)),
+                "messageAt": str(random.randint(1, 128 * 60)),
                 "recipients": [],
                 "msg": str(random.randint(10000, 99999)),
                 "memberId": 3
             }
         )
-        
+
         if post_result:
             print("[响应结果]", json.dumps(post_result, indent=2, ensure_ascii=False))
 
-def test_private_msg_api():
 
+def test_private_msg_api():
     for _ in range(1):
         post_result = api_request(
             method='POST',
             url="http://localhost:19900/srv-msg/msg/member",
-            token="eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJNZW1iZXJMb2dpbiIsImxvZ2luSWQiOjEsInJuU3RyIjoiMFEySTMyN1VBYjNSUUpQZmxZdTY5TEs1RU5tSFl0cjcifQ.VMWEW8eA-Q-E6Fhh_nvARSKCbYGXuXRp6iQ5LkQFToE", 
+            token="eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJNZW1iZXJMb2dpbiIsImxvZ2luSWQiOjEsInJuU3RyIjoiMFEySTMyN1VBYjNSUUpQZmxZdTY5TEs1RU5tSFl0cjcifQ.VMWEW8eA-Q-E6Fhh_nvARSKCbYGXuXRp6iQ5LkQFToE",
             body={
                 "type": "PUSH_MSG_PRIVATE",
                 "speed": 1,
                 "room": "999",
-                "messageAt": str(random.randint(1, 128*60)),
+                "messageAt": str(random.randint(1, 128 * 60)),
                 "recipients": ["2"],
                 "msg": str(random.randint(10000, 99999)),
                 "memberId": 3
             }
         )
-        
+
         if post_result:
             print("[响应结果]", json.dumps(post_result, indent=2, ensure_ascii=False))
+
 
 def test_ws_msg_api():
     """
@@ -168,14 +167,14 @@ def test_ws_msg_api():
                 break
 
     def ping_sender():
-        idx=0
-        ts=[1,3,5,7,9,20,20]
+        idx = 0
+        ts = [1, 3, 5, 7, 9, 20, 20]
         """ping发送线程"""
         while not stop_threads.is_set():
             try:
                 if ws_conn and ws_conn.connected:
                     # 生成随机int4数据
-                    ping_data = random.randint(1, 2**31 - 1)
+                    ping_data = random.randint(1, 2 ** 31 - 1)
                     # 打包为4字节的大端序二进制数据
                     ping_bytes = struct.pack('>I', ping_data)
 
@@ -186,7 +185,7 @@ def test_ws_msg_api():
                 print(f"[等待] 等待 {ts[idx]:.1f} 秒后发送下一个ping...")
                 if stop_threads.wait(ts[idx]):
                     break
-                idx=(idx+1)%len(ts)
+                idx = (idx + 1) % len(ts)
 
             except Exception as e:
                 print(f"[PING错误] 发送ping失败: {e}")
@@ -247,6 +246,7 @@ def test_ws_msg_api():
             except:
                 pass
 
+
 def test_leaderboard_api(total_messages=10240):
     """
     测试排行榜API - 向SendGiftEventConsumer监听的kafka队列发送消息
@@ -256,41 +256,40 @@ def test_leaderboard_api(total_messages=10240):
     # 使用(0,1)正态分布生成成员发送消息的次数分布
     member_message_counts = {}
     member_ids = list(range(128))
-    
+
     for member_id in member_ids:
         message_count = max(0, random.normalvariate(0, 1))
         member_message_counts[member_id] = message_count
-    
+
     scale_factor = total_messages / sum(member_message_counts.values())
-    
+
     # 按比例调整并重新分配
     adjusted_counts = {}
     remaining_messages = total_messages
-    
+
     for i, (member_id, count) in enumerate(member_message_counts.items()):
         # 最后一个成员分配剩余消息
-        if i == len(member_message_counts) - 1:  
+        if i == len(member_message_counts) - 1:
             adjusted_counts[member_id] = remaining_messages
         else:
             adjusted_count = int(count * scale_factor)
             adjusted_counts[member_id] = adjusted_count
             remaining_messages -= adjusted_count
-    
+
     # 创建消息发送队列
     message_queue = []
     for member_id, count in adjusted_counts.items():
         for _ in range(count):
             message_queue.append(member_id)
-    
+
     # 随机打乱发送顺序
     random.shuffle(message_queue)
-    
 
     try:
         # 创建Kafka生产者
         producer = KafkaProducer(
-            bootstrap_servers=['localhost:9092'],  
-            value_serializer=lambda v: json.dumps(v).encode('utf-8'), 
+            bootstrap_servers=['localhost:9092'],
+            value_serializer=lambda v: json.dumps(v).encode('utf-8'),
             key_serializer=lambda k: str(k).encode('utf-8') if k else None
         )
 
@@ -302,16 +301,15 @@ def test_leaderboard_api(total_messages=10240):
                 "partitionId": 222,
                 "roomId": 333,
                 "giftId": 4,
-                "idempotencyKey": f"{int(time.time() * 1000)}:{str(uuid.uuid4())}", 
+                "idempotencyKey": f"{int(time.time() * 1000)}:{str(uuid.uuid4())}",
                 "sessionId": 666,
-                "timestamp": int(time.time() * 1000) 
+                "timestamp": int(time.time() * 1000)
             }
 
             topic = "SEND_GIFT_EVENT_TOPIC"
 
-
             headers = [
-                ('__TypeId__', b'tiktoc.leaderboard.dto.SendGiftEvent'), 
+                ('__TypeId__', b'tiktoc.leaderboard.dto.SendGiftEvent'),
                 ('content-type', b'application/json')
             ]
 
@@ -319,18 +317,18 @@ def test_leaderboard_api(total_messages=10240):
                 topic=topic,
                 value=send_gift_event,
                 key=str(send_gift_event["sessionId"]),  # 使用sessionId作为分区键
-                headers=headers 
+                headers=headers
             )
 
             # 为当前成员增加4积分
             member_scores[member_id] = member_scores.get(member_id, 0) + 4
 
         # 积分统计结果
-        print("\n" + "="*60)
-        
+        print("\n" + "=" * 60)
+
         # 按积分从高到低排序
         sorted_scores = sorted(member_scores.items(), key=lambda x: x[1], reverse=True)
-        
+
         for rank, (member_id, score) in enumerate(sorted_scores, 1):
             print(f"{rank:3d} :  {member_id:3d} - {score:3d}")
         # # plot 分数histogram
@@ -341,7 +339,7 @@ def test_leaderboard_api(total_messages=10240):
         # plt.ylabel('Number of Members')
         # plt.grid(axis='y', alpha=0.75)
         # plt.show()
-        
+
     except Exception as e:
         print(f"[发送失败] Error: {e}")
     finally:
@@ -350,17 +348,18 @@ def test_leaderboard_api(total_messages=10240):
             producer.close()
             print("[Kafka生产者] 已关闭")
 
+
 def test_leaderboard_api_once():
     """
     测试排行榜API - 向SendGiftEventConsumer监听的kafka队列发送消息
     """
-    
+
     producer = KafkaProducer(
         bootstrap_servers=['localhost:9092'],  # Kafka服务器地址
         value_serializer=lambda v: json.dumps(v).encode('utf-8'),  # JSON序列化
         key_serializer=lambda k: str(k).encode('utf-8') if k else None
     )
-    
+
     # 构造SendGiftEvent消息体
     send_gift_event = {
         "eventType": "SEND_GIFT",
@@ -394,11 +393,11 @@ def test_leaderboard_api_once():
     record_metadata = future.get(timeout=10)
 
     print(f"Topic: {record_metadata.topic}, "
-            f"Partition: {record_metadata.partition}, Offset: {record_metadata.offset}")
+          f"Partition: {record_metadata.partition}, Offset: {record_metadata.offset}")
+
 
 if __name__ == "__main__":
     # test_video_msg_api()
     # test_ws_msg_api()
     test_leaderboard_api()
     # test_leaderboard_api_once()
-    

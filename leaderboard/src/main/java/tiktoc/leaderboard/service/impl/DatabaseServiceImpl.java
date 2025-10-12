@@ -88,10 +88,8 @@ public class DatabaseServiceImpl implements DatabaseService {
 
     @Override
     public List<LmsLeaderboardData> loadLeaderBoardData(String rankId, String subRankKey) {
-        // 使用第二个数据源
-//        LmsLeaderboardDataMapper dataMapper = kvSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
-        LmsLeaderboardDataMapper dataMapper = relationSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
-
+        // 使用kv数据源
+        LmsLeaderboardDataMapper dataMapper = kvSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
         LmsLeaderboardDataExample example = new LmsLeaderboardDataExample();
         example.createCriteria().andSubRankKeyEqualTo(subRankKey).andRankIdEqualTo(rankId);
         List<LmsLeaderboardData> leaderboardData = dataMapper.selectByExample(example);
@@ -113,24 +111,23 @@ public class DatabaseServiceImpl implements DatabaseService {
     }
 
     @Override
-//    @Transactional(transactionManager = "kvTransactionManager")
-    @Transactional(transactionManager = "relationTransactionManager")
-    public void incrementScores(String rankId, String subRankKey, Map<Long, Integer> scoreIncrements) {
+    @Transactional(transactionManager = "kvTransactionManager")
+    public void incrementScores(String rankId, String subRankKey, Map<Long, Double> scoreIncrements) {
         // 批量过滤0并构造参数
         if (scoreIncrements == null || scoreIncrements.isEmpty()) {
             return;
         }
         List<ScoreIncrementParam> items = new ArrayList<>(scoreIncrements.size());
-        for (Map.Entry<Long, Integer> e : scoreIncrements.entrySet()) {
-            Integer inc = e.getValue();
-            if (inc != null && inc != 0) {
-                items.add(new ScoreIncrementParam(e.getKey(), inc.longValue()));
+        for (Map.Entry<Long, Double> e : scoreIncrements.entrySet()) {
+            Double inc = e.getValue();
+            if (inc != null && inc > 0) {
+                items.add(new ScoreIncrementParam(e.getKey(), inc));
             }
         }
         if (items.isEmpty()) {
             return;
         }
-        LmsLeaderboardDataMapper dataMapper = relationSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
+        LmsLeaderboardDataMapper dataMapper = kvSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
         Date updateTime = new Date();
         // 批量 UPSERT
         dataMapper.batchIncrementScoreOrInsert(rankId, subRankKey, items, updateTime);
@@ -141,7 +138,7 @@ public class DatabaseServiceImpl implements DatabaseService {
         if (entityIds == null || entityIds.isEmpty()) {
             return Collections.emptyList();
         }
-        LmsLeaderboardDataMapper dataMapper = relationSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
+        LmsLeaderboardDataMapper dataMapper = kvSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
         LmsLeaderboardDataExample example = new LmsLeaderboardDataExample();
         example.createCriteria()
                 .andRankIdEqualTo(rankId)

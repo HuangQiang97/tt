@@ -36,7 +36,7 @@ public interface DatabaseService {
     /**
      * 原子性增量更新榜单分数，避免并发问题
      */
-    void incrementScores(String rankId, String subRankKey, Map<Long, Integer> scoreIncrements);
+    void incrementScores(String rankId, String subRankKey, Map<Long, Double> scoreIncrements);
 
     /**
      * 批量加载指定实体（更新后一次性回写 Redis 用）

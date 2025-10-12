@@ -12,11 +12,11 @@ public interface ConfigService {
     int LOCK_TIMEOUT_SECONDS = 3;
     // 分数区间配置
     List<ConfigServiceImpl.ScoreRange> SCORE_RANGES = Arrays.asList(
-            new ConfigServiceImpl.ScoreRange(0, 100, "[0-100]"),
-            new ConfigServiceImpl.ScoreRange(101, 200, "[101-200]"),
-            new ConfigServiceImpl.ScoreRange(201, 300, "[201-300]"),
-            new ConfigServiceImpl.ScoreRange(301, 400, "[301-400]"),
-            new ConfigServiceImpl.ScoreRange(401, Long.MAX_VALUE, "[401-MAX]")
+            new ConfigServiceImpl.ScoreRange(0, 100, "[0-100)"),
+            new ConfigServiceImpl.ScoreRange(100, 200, "[100-200)"),
+            new ConfigServiceImpl.ScoreRange(200, 300, "[200-300)"),
+            new ConfigServiceImpl.ScoreRange(300, 400, "[300-400)"),
+            new ConfigServiceImpl.ScoreRange(400, Long.MAX_VALUE, "[400-MAX)")
     );
 
     /**

@@ -1,6 +1,7 @@
 package tiktoc.mbg.model;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.io.Serializable;
 import java.util.Date;
 
@@ -15,7 +16,7 @@ public class LmsLeaderboardData implements Serializable {
     private Long entityId;
 
     @Schema(title = "当前总积分")
-    private Long score;
+    private Double score;
 
     @Schema(title = "排名快照")
     private Integer rank;
@@ -49,11 +50,11 @@ public class LmsLeaderboardData implements Serializable {
         this.entityId = entityId;
     }
 
-    public Long getScore() {
+    public Double getScore() {
         return score;
     }
 
-    public void setScore(Long score) {
+    public void setScore(Double score) {
         this.score = score;
     }
 

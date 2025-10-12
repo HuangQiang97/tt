@@ -46,8 +46,9 @@ public class HotkeyConfig {
     /**
      * 应用启动后加载榜单配置并预热缓存
      */
-    @javax.annotation.PostConstruct
-    public void warmUpCache() {
+    @PostConstruct
+    public void warmUpCache() throws InterruptedException {
+        Thread.sleep(5000);
         log.info("Starting cache warm-up process...");
         try {
             // 获取榜单配置并预热缓存

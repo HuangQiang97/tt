@@ -21,6 +21,7 @@ CONSUMER_GROUP_PREFIX = 'VerificationConsumerGroup_'  # 消费者组前缀
 message_received_flag = False
 target_message_body = None
 
+
 # 消费者消息监听回调函数
 
 
@@ -43,6 +44,7 @@ def message_listener(msg):
 
     # 如果不是目标消息或处理失败，可以稍后重试或直接成功（测试中我们直接成功）
     return ConsumeStatus.CONSUME_SUCCESS
+
 
 # 核心验证函数
 

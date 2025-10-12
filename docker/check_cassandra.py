@@ -1,8 +1,7 @@
+import time
+import uuid
 from cassandra.cluster import Cluster
 from cassandra.query import BatchStatement
-from cassandra.auth import PlainTextAuthProvider  # 如果你开启了密码认证
-import uuid
-import time
 
 # --- 配置连接信息 ---
 # 如果你的脚本运行在宿主机上，连接到映射出来的端口
@@ -101,7 +100,7 @@ def write_data(session, table_name):
         for i in range(5):  # 插入 5 条记录
             message_id = uuid.uuid4()
             batch.add(insert_statements, (video_id, message_id, sender_id,
-                      f"{content} {i+1}", message_at + i, sent_at + i * 1000))
+                                          f"{content} {i + 1}", message_at + i, sent_at + i * 1000))
 
         session.execute(batch)
         print(f"Successfully wrote 5 test records to '{table_name}'.")

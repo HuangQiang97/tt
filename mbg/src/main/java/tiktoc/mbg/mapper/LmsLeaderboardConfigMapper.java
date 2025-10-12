@@ -1,9 +1,10 @@
 package tiktoc.mbg.mapper;
 
-import java.util.List;
 import org.apache.ibatis.annotations.Param;
 import tiktoc.mbg.model.LmsLeaderboardConfig;
 import tiktoc.mbg.model.LmsLeaderboardConfigExample;
+
+import java.util.List;
 
 public interface LmsLeaderboardConfigMapper {
     long countByExample(LmsLeaderboardConfigExample example);

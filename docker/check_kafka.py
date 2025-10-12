@@ -1,13 +1,15 @@
 import time
+import uuid
 from kafka import KafkaProducer, KafkaConsumer
 from kafka.errors import KafkaError, NoBrokersAvailable
-import uuid
 
 # --- 配置 ---
 BOOTSTRAP_SERVERS = ['localhost:9092']  # 示例：包含一个错误地址
 TEST_TOPIC = 'simple_verify_topic'
 TEST_MESSAGE = f"Simple verification message {uuid.uuid4()}"
 CONSUMER_GROUP_ID_PREFIX = "simple-verifier-"
+
+
 # --- 结束配置 ---
 
 

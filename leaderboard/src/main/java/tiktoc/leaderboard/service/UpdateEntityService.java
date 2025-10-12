@@ -14,5 +14,5 @@ public interface UpdateEntityService {
      */
     void updateRank(String rankId, String sunKey, List<LmsLeaderboardData> updates);
 
-    void initLeaderboard(String rankId, String subKey,String leaderBoardKey);
+    void initLeaderboard(String rankId, String subKey, String leaderBoardKey);
 }

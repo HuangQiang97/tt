@@ -7,12 +7,12 @@ import java.io.Serializable;
  */
 public class ScoreIncrementParam implements Serializable {
     private Long entityId;
-    private Long scoreIncrement; // 使用 Long 避免溢出
+    private Double scoreIncrement; // 使用 Long 避免溢出
 
     public ScoreIncrementParam() {
     }
 
-    public ScoreIncrementParam(Long entityId, Long scoreIncrement) {
+    public ScoreIncrementParam(Long entityId, Double scoreIncrement) {
         this.entityId = entityId;
         this.scoreIncrement = scoreIncrement;
     }
@@ -25,11 +25,11 @@ public class ScoreIncrementParam implements Serializable {
         this.entityId = entityId;
     }
 
-    public Long getScoreIncrement() {
+    public Double getScoreIncrement() {
         return scoreIncrement;
     }
 
-    public void setScoreIncrement(Long scoreIncrement) {
+    public void setScoreIncrement(Double scoreIncrement) {
         this.scoreIncrement = scoreIncrement;
     }
 }

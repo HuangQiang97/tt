@@ -58,7 +58,6 @@ public class CacheKeyPrefix {
     public static final String LEADERBOARD_TOTAL_CACHE_PREDIX = "LMS:LeaderboardTotal:";
     public static final String LEADERBOARD_MEMBER_LOCATION_PREDIX = "LMS:LeaderboardMemberLocation:";
     public static final String LEADERBOARD_QUANTILE_CACHE_PREDIX = "LMS:LeaderboardQuantile:";
-    public static final String LEADERBOARD_LEADER_CACHE_PREDIX = "LMS:LeaderboardLeaderCache:";
     public static final String LEADERBOARD_MEMBER_META_PREDIX = "LMS:LeaderboardLeaderMemberMeta:";
     public static final String LEADERBOARD_TOP_CACHE_PREDIX = "LMS:LeaderboardLeaderTopEntity:";
 

@@ -6,6 +6,7 @@ import tiktoc.leaderboard.service.DatabaseService;
 import tiktoc.leaderboard.service.UpdateEntityService;
 import tiktoc.mbg.model.LmsLeaderboardData;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -40,6 +41,9 @@ public class RankScoreConsumer implements Consumer<Map<Long, Integer>> {
      */
     @Override
     public void accept(Map<Long, Integer> counterMap) {
+        // 将时间编码到分数中，时间越早小数部分的值越大
+        // (10年时间范围315360000000毫秒-(当前时间-20250101000000毫秒))/10年时间范围315360000000毫秒
+        double deltaTime = (315360000000.0 - (Instant.now().toEpochMilli() - 1735689600000L)) / 315360000000.0;
 
         if (counterMap == null || counterMap.isEmpty()) {
             log.debug("Empty counter map for leaderboard: {}", leaderBoardKey);
@@ -50,11 +54,11 @@ public class RankScoreConsumer implements Consumer<Map<Long, Integer>> {
             log.info("Processing {} score updates for leaderboard: {}", counterMap.size(), leaderBoardKey);
 
             // 过滤掉分数增量为0的项
-            Map<Long, Integer> filteredCounterMap = new HashMap<>();
+            Map<Long, Double> filteredCounterMap = new HashMap<>();
             for (Map.Entry<Long, Integer> entry : counterMap.entrySet()) {
                 Integer v = entry.getValue();
                 if (v != null && v != 0) {
-                    filteredCounterMap.put(entry.getKey(), v);
+                    filteredCounterMap.put(entry.getKey(), v + deltaTime);
                 }
             }
 

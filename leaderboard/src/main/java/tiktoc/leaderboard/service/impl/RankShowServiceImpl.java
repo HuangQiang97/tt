@@ -265,7 +265,7 @@ public class RankShowServiceImpl implements RankShowService {
     }
 
     /**
-     * 计算用户在所在分数区间内的排名偏移（优化为并发查询）
+     * 计算用户在所在分数区间内的排名偏移
      */
     private long calculateRankOffsetInRange(EntityScoreInfo entityInfo, String leaderboardKey) {
         // 并发查询所有实例
@@ -278,7 +278,7 @@ public class RankShowServiceImpl implements RankShowService {
                         ":" + instanceIndex + ":" + entityInfo.scoreRange.suffix();
                 try {
                     // 查询分数严格高于用户的成员数量
-                    return redisService.zSetCount(zsetKey, entityInfo.score + 1e-6, Double.MAX_VALUE);
+                    return redisService.zSetCount(zsetKey, entityInfo.score + 1e-12, Double.MAX_VALUE);
                 } catch (Exception e) {
                     log.warn("查询分数区间排名失败: instance={}, key={}", instanceIndex, zsetKey, e);
                     return 0L;
@@ -315,7 +315,7 @@ public class RankShowServiceImpl implements RankShowService {
         // 确定涉及的分数区间
         Set<String> involvedRanges = new HashSet<>();
         for (ConfigService.ScoreRange range : ConfigService.SCORE_RANGES) {
-            if (!(maxScore < range.minScore() || minScore > range.maxScore())) {
+            if (!(maxScore < range.minScore() || minScore >= range.maxScore())) {
                 involvedRanges.add(range.suffix());
             }
         }
@@ -373,7 +373,7 @@ public class RankShowServiceImpl implements RankShowService {
         for (RankedMember member : allMembers) {
             if (member.scoreRange == null || member.scoreRange.isEmpty()) {
                 for (ConfigService.ScoreRange range : ConfigService.SCORE_RANGES) {
-                    if (member.score >= range.minScore() && member.score <= range.maxScore()) {
+                    if (member.score >= range.minScore() && member.score < range.maxScore()) {
                         member.setScoreRange(range.suffix());
                         break;
                     }
@@ -452,7 +452,7 @@ public class RankShowServiceImpl implements RankShowService {
         } else {
             // 查询更低分数区间
             for (ConfigService.ScoreRange range : ConfigService.SCORE_RANGES) {
-                if (range.maxScore() < entityScore) {
+                if (range.maxScore() <= entityScore) {
                     targetRanges.add(range);
                 }
             }
