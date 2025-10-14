@@ -35,8 +35,6 @@ import static tiktoc.leaderboard.service.impl.ConfigServiceImpl.SCORE_RANGES;
 @Service
 public class UpdateEntityServiceImpl implements UpdateEntityService {
 
-    // 常量
-
     // Lua脚本：释放分布式锁，防止误删
     private static final RedisScript<Long> RELEASE_LOCK_SCRIPT = new DefaultRedisScript<>(
             "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
@@ -48,6 +46,9 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
     // redis实例数量
     @Value("${cache.instance}")
     private Integer INSTANCE_COUNT;
+
+    @Value("${cache-policy}")
+    private String CACHE_POLICY;
 
     @Autowired
     public UpdateEntityServiceImpl(DatabaseService databaseService, RedisService redisService, RedisTemplate<String, Object> redisTemplate) {
@@ -69,36 +70,89 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
 
     @Override
     public void updateRank(String rankId, String subKey, List<LmsLeaderboardData> updates) {
+        // 绝对分数覆盖
+        Map<Long, Double> targetScores = new HashMap<>();
+        for (LmsLeaderboardData d : updates) {
+            targetScores.put(d.getEntityId(), d.getScore());
+        }
+        updateRankInternal(rankId, subKey, targetScores.keySet(),
+                (leaderBoardKey, entityId, oldRange, instanceIndex) ->
+                        targetScores.get(entityId) == null ? 0D : targetScores.get(entityId));
+    }
+
+    @Override
+    public void updateRank(String rankId, String subKey, Map<Long, Double> deltas) {
+        // 增量更新
+        updateRankInternal(rankId, subKey, deltas.keySet(),
+                (leaderBoardKey, entityId, oldRange, instanceIndex) -> {
+                    String oldZSetKey = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + leaderBoardKey + SEPARATOR + instanceIndex + SEPARATOR + oldRange.suffix();
+                    Double oldScore = redisService.zSetScore(oldZSetKey, entityId.intValue());
+                    int base = oldScore == null ? 0 : oldScore.intValue();
+                    Double delta = deltas.get(entityId);
+                    return base + (delta == null ? 0D : delta);
+                });
+    }
+
+    /**
+     * 公共更新逻辑
+     */
+    private void updateRankInternal(String rankId, String subKey,
+                                    Collection<Long> entityIds,
+                                    ScoreCalculator calculator) {
         String leaderBoardKey = rankId + SEPARATOR + subKey;
         try {
-            log.info("开始更新排行榜数据: {}, 更新成员数: {}", leaderBoardKey, updates.size());
-
-            // 数据回源检查
-            if (!inCache(leaderBoardKey)) {
-                log.info("榜单 {} 在缓存中不存在，尝试从数据库加载", leaderBoardKey);
-                try {
-                    // 尝试从数据库初始化榜单数据
-                    initLeaderboard(rankId, subKey, leaderBoardKey);
-                } catch (Exception e) {
-                    log.warn("新榜单：{}", leaderBoardKey, e);
+            log.info("开始更新排行榜数据: {}, 更新成员数: {}", leaderBoardKey, entityIds.size());
+            // 只在cache aside策略下触发从数据库加载数据
+            // through策略通过redis aof+rdb初始化数据，数据库只作为持久化存储
+            if ("aside".equals(CACHE_POLICY)) {
+                if (!inCache(leaderBoardKey)) {
+                    log.info("榜单 {} 在缓存中不存在，尝试从数据库加载", leaderBoardKey);
+                    try {
+                        initLeaderboard(rankId, subKey, leaderBoardKey);
+                    } catch (Exception e) {
+                        log.warn("新榜单：{}", leaderBoardKey, e);
+                    }
                 }
             }
 
-            // 按EntityID哈希分组到不同Redis实例
-            Map<Integer, List<EntityUpdateRequest>> instanceGroups = groupEntitiesByHash(updates, leaderBoardKey);
+            // 分组
+            Map<Integer, List<EntityUpdateRequest>> instanceGroups =
+                    groupEntities(leaderBoardKey, entityIds, calculator);
 
-            // 并行处理各个Redis实例的更新操作
-            instanceGroups.entrySet().parallelStream().forEach(entry -> {
-                int instanceIndex = entry.getKey();
-                List<EntityUpdateRequest> requests = entry.getValue();
-                processInstanceUpdates(leaderBoardKey, instanceIndex, requests);
-            });
+            // 并行处理
+            instanceGroups.entrySet().parallelStream().forEach(entry ->
+                    processInstanceUpdates(leaderBoardKey, entry.getKey(), entry.getValue()));
 
-            log.info("排行榜更新完成: {}, 更新成员数: {}", leaderBoardKey, updates.size());
+            log.info("排行榜更新完成: {}, 更新成员数: {}", leaderBoardKey, entityIds.size());
         } catch (Exception e) {
             log.error("更新排行榜数据失败: {}", leaderBoardKey, e);
             throw new ApiException(ResultCode.INTERNAL_SERVER_ERROR);
         }
+    }
+
+    /**
+     * 通用分组
+     */
+    private Map<Integer, List<EntityUpdateRequest>> groupEntities(
+            String leaderBoardKey,
+            Collection<Long> entityIds,
+            ScoreCalculator calculator) {
+
+        Map<Integer, List<EntityUpdateRequest>> instanceGroups = new HashMap<>();
+        String entityLocationKey = CacheKeyPrefix.LEADERBOARD_MEMBER_LOCATION_PREDIX + leaderBoardKey;
+
+        for (Long entityId : entityIds) {
+            int instanceIndex = calculateEntityHash(entityId) % INSTANCE_COUNT;
+            ConfigService.ScoreRange oldRange = getEntityOldRange(leaderBoardKey, entityId);
+            double newScore = calculator.calculate(leaderBoardKey, entityId, oldRange, instanceIndex);
+            ConfigService.ScoreRange newRange = findScoreRangeByScore(newScore);
+
+            EntityUpdateRequest request = new EntityUpdateRequest(
+                    entityId, newScore, oldRange, newRange, entityLocationKey);
+
+            instanceGroups.computeIfAbsent(instanceIndex, k -> new ArrayList<>()).add(request);
+        }
+        return instanceGroups;
     }
 
     /**
@@ -227,34 +281,6 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
     }
 
     /**
-     * 根据EntityID哈希将实体分组到不同Redis实例
-     */
-    private Map<Integer, List<EntityUpdateRequest>> groupEntitiesByHash(List<LmsLeaderboardData> updates, String leaderBoardKey) {
-        Map<Integer, List<EntityUpdateRequest>> instanceGroups = new HashMap<>();
-        String entityLocationKey = CacheKeyPrefix.LEADERBOARD_MEMBER_LOCATION_PREDIX + leaderBoardKey;
-
-        for (LmsLeaderboardData entity : updates) {
-            Long entityId = entity.getEntityId();
-            // 计算EntityID的哈希值，路由到固定Redis实例
-            int instanceIndex = calculateEntityHash(entityId) % INSTANCE_COUNT;
-
-            // 获取当前分数和所在ZSET
-            ConfigService.ScoreRange oldRange = getEntityOldRange(leaderBoardKey, entityId);
-
-            // 计算目标ZSET
-            double newScore = entity.getScore();
-            ConfigService.ScoreRange newRange = findScoreRangeByScore(newScore);
-
-            EntityUpdateRequest request = new EntityUpdateRequest(
-                    entityId, newScore, oldRange, newRange, entityLocationKey);
-
-            instanceGroups.computeIfAbsent(instanceIndex, k -> new ArrayList<>()).add(request);
-        }
-
-        return instanceGroups;
-    }
-
-    /**
      * 计算EntityID的哈希值
      */
     private int calculateEntityHash(Long entityId) {
@@ -368,6 +394,23 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
         } catch (Exception e) {
             log.warn("释放锁失败: {}", lockKey, e);
         }
+    }
+
+
+    /**
+     * 分数计算策略
+     */
+    @FunctionalInterface
+    private interface ScoreCalculator {
+        /**
+         * @param leaderBoardKey 榜单key
+         * @param entityId       实体ID
+         * @param oldRange       旧区间
+         * @param instanceIndex  实例索引
+         * @return 新分数
+         */
+        double calculate(String leaderBoardKey, Long entityId,
+                         ConfigService.ScoreRange oldRange, int instanceIndex);
     }
 
 

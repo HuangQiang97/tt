@@ -1,5 +1,6 @@
 server:
   port: 19970
+
 spring:
   application:
     name: srv-leaderboard
@@ -143,3 +144,6 @@ cache:
 time-ring-counter:
   ring-size: 128
   consumer-threads: 4
+
+# through/aside
+cache-policy: aside

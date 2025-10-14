@@ -227,24 +227,28 @@
           and sub_rank_key = #{subRankKey,jdbcType=VARCHAR}
           and entity_id = #{entityId,jdbcType=BIGINT}
     </update>
-    <!-- 单条原子增量：若不存在则插入，存在则加分 -->
-    <insert id="incrementScoreOrInsert">
-        INSERT INTO lms_leaderboard_data (rank_id, sub_rank_key, entity_id, score, update_time)
-        VALUES (#{rankId}, #{subRankKey}, #{entityId}, #{scoreIncrement}, #{updateTime}) ON DUPLICATE KEY
-        UPDATE
-            score = FLOOR(score) +
-        VALUES (score), update_time =
-        VALUES (update_time)
-    </insert>
-    <!-- 批量原子增量：单条 SQL 处理多条记录 -->
+
+    <!-- 批量原子增量：更新分数或者插入分数 -->
     <insert id="batchIncrementScoreOrInsert">
         INSERT INTO lms_leaderboard_data (rank_id, sub_rank_key, entity_id, score, update_time)
         VALUES
         <foreach collection="items" item="item" separator=",">
-            (#{rankId}, #{subRankKey}, #{item.entityId}, #{item.scoreIncrement}, #{updateTime})
+            (#{rankId}, #{subRankKey}, #{item.entityId}, #{item.score}, #{updateTime})
         </foreach>
         ON DUPLICATE KEY UPDATE
         score = FLOOR(score) + VALUES(score),
+        update_time = VALUES(update_time)
+    </insert>
+
+    <!-- 批量覆盖：存在则覆盖分数，不存在则插入 -->
+    <insert id="batchUpdateScoreOrInsert">
+        INSERT INTO lms_leaderboard_data (rank_id, sub_rank_key, entity_id, score, update_time)
+        VALUES
+        <foreach collection="items" item="item" separator=",">
+            (#{rankId}, #{subRankKey}, #{item.entityId}, #{item.score}, #{updateTime})
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+        score = VALUES(score),
         update_time = VALUES(update_time)
     </insert>
 </mapper>

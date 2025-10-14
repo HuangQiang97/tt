@@ -9,6 +9,7 @@ import tiktoc.common.constant.RankDimension;
 import tiktoc.common.constant.RankEntry;
 import tiktoc.common.constant.RankTimeGranularity;
 import tiktoc.common.constant.RankTriggerEvent;
+import tiktoc.common.dto.post.ZSetMember;
 import tiktoc.leaderboard.dto.LeaderboardConfig;
 import tiktoc.leaderboard.service.DatabaseService;
 import tiktoc.mbg.mapper.LmsLeaderboardConfigMapper;
@@ -117,11 +118,11 @@ public class DatabaseServiceImpl implements DatabaseService {
         if (scoreIncrements == null || scoreIncrements.isEmpty()) {
             return;
         }
-        List<ScoreIncrementParam> items = new ArrayList<>(scoreIncrements.size());
+        List<ScoreParam> items = new ArrayList<>(scoreIncrements.size());
         for (Map.Entry<Long, Double> e : scoreIncrements.entrySet()) {
             Double inc = e.getValue();
             if (inc != null && inc > 0) {
-                items.add(new ScoreIncrementParam(e.getKey(), inc));
+                items.add(new ScoreParam(e.getKey(), inc));
             }
         }
         if (items.isEmpty()) {
@@ -131,6 +132,30 @@ public class DatabaseServiceImpl implements DatabaseService {
         Date updateTime = new Date();
         // 批量 UPSERT
         dataMapper.batchIncrementScoreOrInsert(rankId, subRankKey, items, updateTime);
+    }
+
+
+    @Override
+    @Transactional(transactionManager = "kvTransactionManager")
+    public void batchUpdateOrInsert(String rankId, String subRankKey, List<ZSetMember> zSetMembers) {
+        // 批量过滤0并构造参数
+        if (zSetMembers == null || zSetMembers.isEmpty()) {
+            return;
+        }
+        List<ScoreParam> items = new ArrayList<>(zSetMembers.size());
+        for (ZSetMember e : zSetMembers) {
+            Double score = e.getScore();
+            if (score != null && score > 0) {
+                items.add(new ScoreParam(e.getValue(), score));
+            }
+        }
+        if (items.isEmpty()) {
+            return;
+        }
+        LmsLeaderboardDataMapper dataMapper = kvSqlSessionTemplate.getMapper(LmsLeaderboardDataMapper.class);
+        Date updateTime = new Date();
+        // 批量 update
+        dataMapper.batchUpdateScoreOrInsert(rankId, subRankKey, items, updateTime);
     }
 
     @Override

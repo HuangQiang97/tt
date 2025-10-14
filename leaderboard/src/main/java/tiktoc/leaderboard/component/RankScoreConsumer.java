@@ -24,15 +24,18 @@ public class RankScoreConsumer implements Consumer<Map<Long, Integer>> {
     private final String rankId;
     private final String subRankKey;
     private final String leaderBoardKey;
+    private final String cachePolicy;
 
     public RankScoreConsumer(RankUpdateEvent event,
                              UpdateEntityService updateEntityService,
-                             DatabaseService databaseService) {
+                             DatabaseService databaseService,
+                             String cachePolicy) {
         this.rankId = event.getRankId();
         this.subRankKey = event.getSubRankKey();
         this.leaderBoardKey = event.getLeaderboardKey();
         this.updateEntityService = updateEntityService;
         this.databaseService = databaseService;
+        this.cachePolicy = cachePolicy;
     }
 
     /**
@@ -66,18 +69,27 @@ public class RankScoreConsumer implements Consumer<Map<Long, Integer>> {
                 log.debug("No non-zero score updates for leaderboard: {}", leaderBoardKey);
                 return;
             }
+            switch (cachePolicy) {
+                case "aside":
+                    // 使用原子性增量更新到数据库，避免并发问题
+                    databaseService.incrementScores(rankId, subRankKey, filteredCounterMap);
 
-            // 使用原子性增量更新到数据库，避免并发问题
-            databaseService.incrementScores(rankId, subRankKey, filteredCounterMap);
+                    // 批量加载更新后的实体
+                    List<Long> entityIds = new ArrayList<>(filteredCounterMap.keySet());
+                    List<LmsLeaderboardData> updatedData = databaseService.loadEntities(rankId, subRankKey, entityIds);
 
-            // 批量加载更新后的实体
-            List<Long> entityIds = new ArrayList<>(filteredCounterMap.keySet());
-            List<LmsLeaderboardData> updatedData = databaseService.loadEntities(rankId, subRankKey, entityIds);
+                    // 批量更新到redis
+                    updateEntityService.updateRank(rankId, subRankKey, updatedData);
+                    break;
+                case "through":
+                    updateEntityService.updateRank(rankId, subRankKey, filteredCounterMap);
+                    break;
+                default:
+                    log.error("Invalid CACHE_POLICY: {}", cachePolicy);
+            }
 
-            // 批量更新到redis
-            updateEntityService.updateRank(rankId, subRankKey, updatedData);
             log.debug("Successfully upserted {} entities (requested {}, filtered {}) for leaderboard: {}",
-                    updatedData.size(), counterMap.size(), filteredCounterMap.size(), leaderBoardKey);
+                    filteredCounterMap.size(), counterMap.size(), filteredCounterMap.size(), leaderBoardKey);
         } catch (Exception e) {
             log.error("Failed to process score updates for leaderboard: {}, counterMap size: {}", leaderBoardKey, counterMap.size(), e);
             throw e;

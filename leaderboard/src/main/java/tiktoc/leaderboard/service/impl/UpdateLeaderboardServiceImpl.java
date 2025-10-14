@@ -30,6 +30,9 @@ public class UpdateLeaderboardServiceImpl implements UpdateLeaderboardService {
     @Value("${time-ring-counter.consumer-threads}")
     private int CONSUMER_THREADS;
 
+    @Value("${cache-policy}")
+    private String CACHE_POLICY;
+
     @Autowired
     public UpdateLeaderboardServiceImpl(RedisService redisService, UpdateEntityService updateEntityService,
                                         DatabaseService databaseService) {
@@ -56,7 +59,8 @@ public class UpdateLeaderboardServiceImpl implements UpdateLeaderboardService {
                             new RankScoreConsumer(
                                     event,
                                     updateEntityService,
-                                    databaseService
+                                    databaseService,
+                                    CACHE_POLICY
                             )));
             counter.increment(event.getEntry(), event.getScore());
         } catch (Exception e) {

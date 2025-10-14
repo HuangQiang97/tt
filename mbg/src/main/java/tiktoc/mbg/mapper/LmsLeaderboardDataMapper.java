@@ -3,7 +3,7 @@ package tiktoc.mbg.mapper;
 import org.apache.ibatis.annotations.Param;
 import tiktoc.mbg.model.LmsLeaderboardData;
 import tiktoc.mbg.model.LmsLeaderboardDataExample;
-import tiktoc.mbg.model.ScoreIncrementParam;
+import tiktoc.mbg.model.ScoreParam;
 
 import java.util.List;
 
@@ -30,16 +30,15 @@ public interface LmsLeaderboardDataMapper {
 
     int updateByPrimaryKey(LmsLeaderboardData row);
 
-    // 原子单条增量（需要 (rank_id, sub_rank_key, entity_id) 唯一约束）
-    int incrementScoreOrInsert(@Param("rankId") String rankId,
-                               @Param("subRankKey") String subRankKey,
-                               @Param("entityId") Long entityId,
-                               @Param("scoreIncrement") Long scoreIncrement,
-                               @Param("updateTime") java.util.Date updateTime);
+    // 原子单条增量
+    int batchUpdateScoreOrInsert(@Param("rankId") String rankId,
+                                 @Param("subRankKey") String subRankKey,
+                                 @Param("items") List<ScoreParam> items,
+                                 @Param("updateTime") java.util.Date updateTime);
 
-    // 批量原子增量（单条 INSERT ... ON DUPLICATE KEY UPDATE）
+    // 批量原子增量
     int batchIncrementScoreOrInsert(@Param("rankId") String rankId,
                                     @Param("subRankKey") String subRankKey,
-                                    @Param("items") List<ScoreIncrementParam> items,
+                                    @Param("items") List<ScoreParam> items,
                                     @Param("updateTime") java.util.Date updateTime);
 }
