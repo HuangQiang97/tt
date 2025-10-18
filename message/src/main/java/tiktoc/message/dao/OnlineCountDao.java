@@ -24,7 +24,7 @@ public class OnlineCountDao {
     private final RedisService redisService;
     // 人数数据分布在多个hash
     @Value("${online.bucket-size}")
-    private int BUCKET_SIZE;
+    private int bucketSize;
 
     public OnlineCountDao(RedisService redisService) {
         this.redisService = redisService;
@@ -49,7 +49,7 @@ public class OnlineCountDao {
             }
             // shard key
             long roomHashKey = Math.abs(Hashing.murmur3_32_fixed().hashString(roomId, StandardCharsets.UTF_8).asInt())
-                    % BUCKET_SIZE;
+                    % bucketSize;
             Map<String, Integer> shardRoomMap = roomsMap.computeIfAbsent(roomHashKey, k -> new HashMap<>());
             shardRoomMap.put(roomId, count);
         }
@@ -95,7 +95,7 @@ public class OnlineCountDao {
 
         String mainKey = buildServerOnlineKey(server);
 
-        for (int i = 0; i < BUCKET_SIZE; i++) {
+        for (int i = 0; i < bucketSize; i++) {
             String hashField = String.valueOf(i);
             CometOnlineDto shardCometOnlineDto = getServerOnlineShard(mainKey, hashField);
             // 空桶

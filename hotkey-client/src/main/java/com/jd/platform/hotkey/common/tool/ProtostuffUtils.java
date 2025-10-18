@@ -61,7 +61,7 @@ public class ProtostuffUtils {
      * 反序列化方法，将字节数组反序列化成指定Class类型
      */
     public static <T> T deserialize(byte[] data, Class<T> clazz) {
-        Schema<T> schema = getSchema(clazz);
+        Schema<T> schema = Objects.requireNonNull(getSchema(clazz));
         T obj = schema.newMessage();
         ProtobufIOUtil.mergeFrom(data, obj, schema);
 //        ProtostuffIOUtil.mergeFrom(data, obj, schema);

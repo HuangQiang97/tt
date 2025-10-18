@@ -89,7 +89,7 @@ public class TimeRingCounter implements Closeable {
             int index = (int) (currentWriteSeq % ringSize);
             ConcurrentHashMap<Long, LongAdder> currentMap = ringBuffer.get(index).get();
 
-            // 验证时间窗口是否已经切换（在写入前检查）
+            // 验证时间窗口是否已经切换
             if (writeSequence.get() != currentWriteSeq) {
                 // 时间窗口已切换，重试
                 log.debug("Time window switched during increment for key [{}]. Retrying...", key);

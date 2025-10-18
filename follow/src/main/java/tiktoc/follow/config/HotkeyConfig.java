@@ -48,7 +48,8 @@ public class HotkeyConfig {
      * 应用启动后预热缓存
      */
     @javax.annotation.PostConstruct
-    public void warmUpCache() {
+    public void warmUpCache() throws InterruptedException {
+        Thread.sleep(5000);
         log.info("Starting cache warm-up process...");
         try {
             // 获取热门用户列表并预热缓存
@@ -61,34 +62,39 @@ public class HotkeyConfig {
             int warmedCount = 0;
 
             for (Long memberId : hotMembers) {
-                try {
-                    // 预热关注列表
-                    List<Long> followingMembers = new ArrayList<>(followCacheService.followingSet(memberId));
-                    String followingKey = CacheKeyPrefix.FOLLOWING_MEMBER_PREFIX + memberId;
-                    JdHotKeyStore.forceSet(followingKey, followingMembers);
-
-                    // 预热粉丝列表
-                    List<Long> followerMembers = new ArrayList<>(followCacheService.followedSet(memberId));
-                    String followerKey = CacheKeyPrefix.FOLLOWED_MEMBER_PREFIX + memberId;
-                    JdHotKeyStore.forceSet(followerKey, followerMembers);
-
-                    // 关注数
-                    int followingCount = followCacheService.followingCount(memberId);
-                    JdHotKeyStore.forceSet(CacheKeyPrefix.MEMBER_FOLLOWING_COUNT_PREFIX + memberId, followingCount);
-
-                    // 被关注数
-                    int followerCount = followCacheService.followedCount(memberId);
-                    JdHotKeyStore.forceSet(CacheKeyPrefix.MEMBER_FOLLOWED_COUNT_PREFIX + memberId, followerCount);
-
-                    warmedCount++;
-                } catch (Exception e) {
-                    log.warn("Failed to warm up cache for member: {}", memberId, e);
-                }
+                warmedCount = doWarmUp(memberId, warmedCount);
             }
 
             log.info("Cache warm-up completed. Warmed {} hot members", warmedCount);
         } catch (Exception e) {
             log.error("Cache warm-up failed", e);
         }
+    }
+
+    private int doWarmUp(Long memberId, int warmedCount) {
+        try {
+            // 预热关注列表
+            List<Long> followingMembers = new ArrayList<>(followCacheService.followingSet(memberId));
+            String followingKey = CacheKeyPrefix.FOLLOWING_MEMBER_PREFIX + memberId;
+            JdHotKeyStore.forceSet(followingKey, followingMembers);
+
+            // 预热粉丝列表
+            List<Long> followerMembers = new ArrayList<>(followCacheService.followedSet(memberId));
+            String followerKey = CacheKeyPrefix.FOLLOWED_MEMBER_PREFIX + memberId;
+            JdHotKeyStore.forceSet(followerKey, followerMembers);
+
+            // 关注数
+            int followingCount = followCacheService.followingCount(memberId);
+            JdHotKeyStore.forceSet(CacheKeyPrefix.MEMBER_FOLLOWING_COUNT_PREFIX + memberId, followingCount);
+
+            // 被关注数
+            int followerCount = followCacheService.followedCount(memberId);
+            JdHotKeyStore.forceSet(CacheKeyPrefix.MEMBER_FOLLOWED_COUNT_PREFIX + memberId, followerCount);
+
+            warmedCount++;
+        } catch (Exception e) {
+            log.warn("Failed to warm up cache for member: {}", memberId, e);
+        }
+        return warmedCount;
     }
 }

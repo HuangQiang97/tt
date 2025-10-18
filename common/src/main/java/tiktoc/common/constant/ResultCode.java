@@ -60,7 +60,15 @@ public enum ResultCode {
     MISSING_PLATFORM_KEY(51L, "Missing Platform Key"),
     LEADERBOARD_CONFIG_NOT_FOUND(52L, "Leaderboard Config Not Found"),
     THREAD_INTERRUPTED(53L, "Thread Interrupted"),
-    POST_PUBLISH_FAILED(55L, "Post Publish Failed");
+    POST_PUBLISH_FAILED(55L, "Post Publish Failed"),
+    SAVE_POST_FAILED(56L, "Save Post Failed"),
+    COMPRESSION_FAILED(57L, "Compression Failed"),
+    NETTY_SERVER_START_FAILED(58L, "Netty Server Start Failed"),
+    COMET_INIT_BUCKET_FAILED(59L, "Comet Init Bucket Failed"),
+    QUERY_SCORE_RANGE_FAILED(60L, "Query Score Range Failed"),
+    QUERY_RANK_OFFSET_FAILED(61L, "Query Rank Offset Failed"),
+    QUERY_SCORE_DISTRIBUTION_FAILED(62L, "Query Score Distribution Failed"),
+    PUSH_POST_FAILED(63L, "Push Post Failed");
 
     public final Long code;
     public final String message;

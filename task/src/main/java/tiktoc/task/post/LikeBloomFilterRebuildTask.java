@@ -2,7 +2,7 @@ package tiktoc.task.post;
 
 
 import com.github.pagehelper.Page;
-import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.page.PageMethod;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,7 +45,7 @@ public class LikeBloomFilterRebuildTask extends AbstractBloomFilterRebuildTask<P
     @Override
     protected List<PmsPostLike> loadData(int batchSize, int batchCount) {
         log.info("[{}] Loading liked post from database...", getFilterType());
-        try (Page<UmsFollowing> ignored = PageHelper.startPage(batchCount, batchSize)) {
+        try (Page<UmsFollowing> ignored = PageMethod.startPage(batchCount, batchSize)) {
             PmsPostLikeExample example = new PmsPostLikeExample();
             example.setOrderByClause("id");
             return likeMapper.selectByExample(example);
@@ -53,13 +53,13 @@ public class LikeBloomFilterRebuildTask extends AbstractBloomFilterRebuildTask<P
     }
 
     @Override
-    protected long getFromId(PmsPostLike record) {
-        return record.getMemberId();
+    protected long getFromId(PmsPostLike t) {
+        return t.getMemberId();
     }
 
     @Override
-    protected long getToId(PmsPostLike record) {
-        return record.getPostId();
+    protected long getToId(PmsPostLike t) {
+        return t.getPostId();
     }
 
 

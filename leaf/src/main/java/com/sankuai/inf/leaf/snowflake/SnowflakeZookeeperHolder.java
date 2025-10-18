@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -110,19 +109,11 @@ public class SnowflakeZookeeperHolder {
     }
 
     private void ScheduledUploadData(final CuratorFramework curator, final String zk_AddressNode) {
-        Executors.newSingleThreadScheduledExecutor(new ThreadFactory() {
-            @Override
-            public Thread newThread(Runnable r) {
-                Thread thread = new Thread(r, "schedule-upload-time");
-                thread.setDaemon(true);
-                return thread;
-            }
-        }).scheduleWithFixedDelay(new Runnable() {
-            @Override
-            public void run() {
-                updateNewData(curator, zk_AddressNode);
-            }
-        }, 1L, 3L, TimeUnit.SECONDS);//每3s上报数据
+        Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread thread = new Thread(r, "schedule-upload-time");
+            thread.setDaemon(true);
+            return thread;
+        }).scheduleWithFixedDelay(() -> updateNewData(curator, zk_AddressNode), 1L, 3L, TimeUnit.SECONDS);//每3s上报数据
 
     }
 

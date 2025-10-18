@@ -46,13 +46,13 @@ public class FollowCacheServiceImpl implements FollowCacheService {
     private final FollowDatabaseService followDatabaseService;
     // 热门用户查看粉丝时只展示最新FETCH_SIZE个
     @Value("${redis.hot-member.show-size}")
-    private int FETCH_SIZE = 20;
+    private int fetchSize = 20;
     // 热门用户粉丝记录分为BUCKET_SIZE个独立数据结构
     @Value("${redis.hot-member.bucket-size}")
-    private int BUCKET_SIZE = 100;
+    private int bucketSize = 100;
     // 数据库查询空数据时，缓存过期时间，防止缓存穿透
     @Value("${redis.hot-member.empty-follower-expire-seconds}")
-    private int EMPTY_CACHE_EXPIRE_SECONDS = 5 * 60;
+    private int emptyCacheExpireSeconds = 5 * 60;
 
     @Autowired
     public FollowCacheServiceImpl(RedisService redisService, MemberFilter followFilter,
@@ -89,7 +89,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
             return Collections.emptyMap();
         }
         int n = toList.size();
-        Map<Long, Boolean> followState = new HashMap<>(toList.size());
+        Map<Long, Boolean> followState = HashMap.newHashMap(toList.size());
         // 布隆过滤器快速判断
         List<Long> mightFollow = new ArrayList<>(n);
         for (Long toId : toList) {
@@ -113,7 +113,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
     private Map<Long, Boolean> loadFollowState(Long from, List<Long> mightFollow) {
         // 检查缓存是否存在，如果不存在则从数据库加载
         String followKey = CacheKeyPrefix.FOLLOWING_MEMBER_PREFIX + from;
-        if (!redisService.hasKey(followKey)) {
+        if (Boolean.FALSE.equals(redisService.hasKey(followKey))) {
             log.info("Cache miss for following list of user {} in batch check, loading from database", from);
             loadFollowingToCache(from);
         }
@@ -128,15 +128,11 @@ public class FollowCacheServiceImpl implements FollowCacheService {
         };
         // 返回值null表示<toList[i],False>,非null表示<toList[i],True>
         List<Object> results = redisService.executePipelined(callback);
-        Map<Long, Boolean> followState = new HashMap<>(mightFollow.size());
+        Map<Long, Boolean> followState = HashMap.newHashMap(mightFollow.size());
         for (int i = 0; i < mightFollow.size(); i++) {
             Long memberId = mightFollow.get(i);
             Object score = results.get(i);
-            if (score != null) {
-                followState.put(memberId, true);
-            } else {
-                followState.put(memberId, false);
-            }
+            followState.put(memberId, score != null);
         }
         return followState;
     }
@@ -156,12 +152,12 @@ public class FollowCacheServiceImpl implements FollowCacheService {
         if (hotMemberObject instanceof Set<?> hotMemberSet) {
             return hotMemberSet.stream()
                     .filter(Objects::nonNull)
-                    .map((t) -> Long.parseLong((String) t))
+                    .map(t -> Long.parseLong((String) t))
                     .collect(Collectors.toSet());
         }
         Set<Long> hotMembers = redisService.setMembers(key).stream()
                 .filter(Objects::nonNull)
-                .map((t) -> Long.parseLong((String) t))
+                .map(t -> Long.parseLong((String) t))
                 .collect(Collectors.toSet());
 
         JdHotKeyStore.smartSet(key, hotMembers);
@@ -179,7 +175,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
         String rawFollowedKey = CacheKeyPrefix.FOLLOWED_MEMBER_PREFIX + toId;
         // 如果目标用户是热门用户，则使用分桶存储
         if (isHotMember(toId)) {
-            rawFollowedKey = FollowUtil.buildBucketKey(rawFollowedKey, (int) (fromId % BUCKET_SIZE));
+            rawFollowedKey = FollowUtil.buildBucketKey(rawFollowedKey, (int) (fromId % bucketSize));
         }
         byte[] followedKey = Objects.requireNonNull(serializer.serialize(rawFollowedKey));
         byte[] toIdKey = Objects.requireNonNull(serializer.serialize(String.valueOf(toId)));
@@ -229,7 +225,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
         ensureFollowedDataInCache(toId);
 
         // 前置判断
-        if (isFollowing(fromId, toId)) {
+        if (Boolean.TRUE.equals(isFollowing(fromId, toId))) {
             return;
         }
         followFilter.add(fromId, toId);
@@ -245,7 +241,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
         ensureFollowedDataInCache(toId);
 
         // 前置判断
-        if (!isFollowing(fromId, toId)) {
+        if (Boolean.FALSE.equals(isFollowing(fromId, toId))) {
             return;
         }
         executeFollowOperation(fromId, toId, false);
@@ -304,15 +300,15 @@ public class FollowCacheServiceImpl implements FollowCacheService {
             // 热门用户需要从所有分片中收集数据
             List<ZSetMember> allFollowers = new ArrayList<>();
             String baseKey = CacheKeyPrefix.FOLLOWED_MEMBER_PREFIX + id;
-            for (int i = 0; i < BUCKET_SIZE; i++) {
+            for (int i = 0; i < bucketSize; i++) {
                 String shardKey = FollowUtil.buildBucketKey(baseKey, i);
-                List<ZSetMember> shardFollowers = redisService.zSetRangeByScoreDesc(shardKey, Double.MIN_VALUE, Double.MAX_VALUE, FETCH_SIZE);
+                List<ZSetMember> shardFollowers = redisService.zSetRangeByScoreDesc(shardKey, Double.MIN_VALUE, Double.MAX_VALUE, fetchSize);
                 allFollowers.addAll(shardFollowers);
             }
             // 按时间戳排序并取最新的FETCH_SIZE个
             followers = allFollowers.stream().
                     sorted((a, b) -> Double.compare(b.getScore(), a.getScore())).
-                    map(ZSetMember::getValue).limit(FETCH_SIZE).collect(Collectors.toSet());
+                    map(ZSetMember::getValue).limit(fetchSize).collect(Collectors.toSet());
             JdHotKeyStore.smartSet(followedKey, followers);
         } else {
             // 普通用户从单个key获取
@@ -337,7 +333,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
         String followingCountKey = CacheKeyPrefix.MEMBER_FOLLOWING_COUNT_PREFIX + memberId;
 
         // 检查关注列表是否存在，不存在则加载
-        if (!redisService.hasKey(followingKey) || !redisService.hasKey(followingCountKey)) {
+        if (Boolean.FALSE.equals(redisService.hasKey(followingKey)) || Boolean.FALSE.equals(redisService.hasKey(followingCountKey))) {
             log.info("Cache miss for following data of user {}, loading from database", memberId);
             loadFollowingToCache(memberId);
         }
@@ -356,14 +352,14 @@ public class FollowCacheServiceImpl implements FollowCacheService {
             String baseKey = CacheKeyPrefix.FOLLOWED_MEMBER_PREFIX + memberId;
 
             // 检查是否有任何分片存在
-            for (int i = 0; i < BUCKET_SIZE && !anyShardExists; i++) {
+            for (int i = 0; i < bucketSize && !anyShardExists; i++) {
                 String shardKey = FollowUtil.buildBucketKey(baseKey, i);
-                if (redisService.hasKey(shardKey)) {
+                if (Boolean.TRUE.equals(redisService.hasKey(shardKey))) {
                     anyShardExists = true;
                 }
             }
 
-            if (!anyShardExists || !redisService.hasKey(followedCountKey)) {
+            if (!anyShardExists || Boolean.FALSE.equals(redisService.hasKey(followedCountKey))) {
                 log.info("Cache miss for hot member {} followed data, loading from database", memberId);
                 loadFollowedToCache(memberId);
             }
@@ -371,7 +367,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
             // 普通用户检查单个key
             String followedKey = CacheKeyPrefix.FOLLOWED_MEMBER_PREFIX + memberId;
 
-            if (!redisService.hasKey(followedKey) || !redisService.hasKey(followedCountKey)) {
+            if (Boolean.FALSE.equals(redisService.hasKey(followedKey)) || Boolean.FALSE.equals(redisService.hasKey(followedCountKey))) {
                 log.info("Cache miss for followed data of user {}, loading from database", memberId);
                 loadFollowedToCache(memberId);
             }
@@ -387,7 +383,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
             return count;
         }
 
-        if (!redisService.hasKey(key)) {
+        if (Boolean.FALSE.equals(redisService.hasKey(key))) {
             log.info("Followed count cache miss for user {}, loading from database", memberId);
             loadFollowedToCache(memberId);
         }
@@ -404,7 +400,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
         if (countObject instanceof Integer count) {
             return count;
         }
-        if (!redisService.hasKey(key)) {
+        if (Boolean.FALSE.equals(redisService.hasKey(key))) {
             log.info("Following count cache miss for user {}, loading from database", memberId);
             loadFollowingToCache(memberId);
         }
@@ -460,7 +456,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
                 // 创建空标记
                 connection.zSetCommands().zAdd(followingKeyBytes, 0, "-1".getBytes());
                 connection.zSetCommands().zRem(followingKeyBytes, "-1".getBytes());
-                connection.commands().expire(followingKeyBytes, EMPTY_CACHE_EXPIRE_SECONDS);
+                connection.commands().expire(followingKeyBytes, emptyCacheExpireSeconds);
             } else {
                 // 添加关注数据
                 for (UmsFollowing following : followingList) {
@@ -483,7 +479,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
         redisService.set(countKey, 0);
         redisService.zSetAdd(followingKey, "-1", 0);
         redisService.zSetRemove(followingKey, "-1");
-        redisService.expire(followingKey, EMPTY_CACHE_EXPIRE_SECONDS);
+        redisService.expire(followingKey, emptyCacheExpireSeconds);
     }
 
     /**
@@ -542,7 +538,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
                 // 创建空标记
                 connection.zSetCommands().zAdd(followedKeyBytes, 0, "-1".getBytes());
                 connection.zSetCommands().zRem(followedKeyBytes, "-1".getBytes());
-                connection.commands().expire(followedKeyBytes, EMPTY_CACHE_EXPIRE_SECONDS);
+                connection.commands().expire(followedKeyBytes, emptyCacheExpireSeconds);
             } else {
                 // 添加被关注数据
                 for (UmsFollowed follower : followers) {
@@ -566,7 +562,7 @@ public class FollowCacheServiceImpl implements FollowCacheService {
             byte[] countKeyBytes = Objects.requireNonNull(serializer.serialize(countKey));
 
             // 先清除所有分片的旧数据
-            for (int i = 0; i < BUCKET_SIZE; i++) {
+            for (int i = 0; i < bucketSize; i++) {
                 String shardKey = FollowUtil.buildBucketKey(baseKey, i);
                 byte[] shardKeyBytes = Objects.requireNonNull(serializer.serialize(shardKey));
                 connection.keyCommands().del(shardKeyBytes);
@@ -577,18 +573,18 @@ public class FollowCacheServiceImpl implements FollowCacheService {
 
             if (followers.isEmpty()) {
                 // 为所有分片创建空标记
-                for (int i = 0; i < BUCKET_SIZE; i++) {
+                for (int i = 0; i < bucketSize; i++) {
                     String shardKey = FollowUtil.buildBucketKey(baseKey, i);
                     byte[] shardKeyBytes = Objects.requireNonNull(serializer.serialize(shardKey));
                     connection.zSetCommands().zAdd(shardKeyBytes, 0, "-1".getBytes());
                     connection.zSetCommands().zRem(shardKeyBytes, "-1".getBytes());
-                    connection.commands().expire(shardKeyBytes, EMPTY_CACHE_EXPIRE_SECONDS);
+                    connection.commands().expire(shardKeyBytes, emptyCacheExpireSeconds);
                 }
             } else {
                 // 将被关注数据分散到各个分片
                 for (UmsFollowed follower : followers) {
                     long fromId = FollowUtil.extractMember1(follower.getId());
-                    String shardKey = FollowUtil.buildBucketKey(baseKey, (int) (fromId % BUCKET_SIZE));
+                    String shardKey = FollowUtil.buildBucketKey(baseKey, (int) (fromId % bucketSize));
                     byte[] shardKeyBytes = Objects.requireNonNull(serializer.serialize(shardKey));
                     byte[] value = Objects.requireNonNull(serializer.serialize(String.valueOf(fromId)));
                     connection.zSetCommands().zAdd(shardKeyBytes, follower.getUpdateTime().getTime(), value);
@@ -607,17 +603,17 @@ public class FollowCacheServiceImpl implements FollowCacheService {
 
         if (isHotMember(memberId)) {
             String baseKey = CacheKeyPrefix.FOLLOWED_MEMBER_PREFIX + memberId;
-            for (int i = 0; i < BUCKET_SIZE; i++) {
+            for (int i = 0; i < bucketSize; i++) {
                 String shardKey = FollowUtil.buildBucketKey(baseKey, i);
                 redisService.zSetAdd(shardKey, "-1", 0);
                 redisService.zSetRemove(shardKey, "-1");
-                redisService.expire(shardKey, EMPTY_CACHE_EXPIRE_SECONDS);
+                redisService.expire(shardKey, emptyCacheExpireSeconds);
             }
         } else {
             String followedKey = CacheKeyPrefix.FOLLOWED_MEMBER_PREFIX + memberId;
             redisService.zSetAdd(followedKey, "-1", 0);
             redisService.zSetRemove(followedKey, "-1");
-            redisService.expire(followedKey, EMPTY_CACHE_EXPIRE_SECONDS);
+            redisService.expire(followedKey, emptyCacheExpireSeconds);
         }
     }
 }

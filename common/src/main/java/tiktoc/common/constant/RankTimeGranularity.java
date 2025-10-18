@@ -14,7 +14,4 @@ public enum RankTimeGranularity {
     MONTHLY(),
     // 场次
     SESSION(),
-
-    RankTimeGranularity() {
-    }
 }

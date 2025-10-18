@@ -19,7 +19,7 @@ public abstract class BaseMqProvider<T> {
     private final ObjectMapper objectMapper;
 
 
-    public BaseMqProvider(KafkaTemplate<String, Object> kafkaTemplate, ObjectMapper objectMapper) {
+    protected BaseMqProvider(KafkaTemplate<String, Object> kafkaTemplate, ObjectMapper objectMapper) {
         this.kafkaTemplate = kafkaTemplate;
         this.objectMapper = objectMapper;
     }

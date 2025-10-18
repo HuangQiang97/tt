@@ -10,10 +10,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Slf4j
 public class RoomMessageChannel extends MessageChannel {
-    // video连接正在观看时点，单位秒
-    private final AtomicInteger watchAt;
     // 时间差阈值，用户观看时刻在发送时刻的前N秒内
     private static final int PUSH_THRESHOLD_SECONDS = 10;
+    // video连接正在观看时点，单位秒
+    private final AtomicInteger watchAt;
 
     public RoomMessageChannel(String memberId, String platformKey, Channel nettyChannel) {
         super(memberId, platformKey, nettyChannel);

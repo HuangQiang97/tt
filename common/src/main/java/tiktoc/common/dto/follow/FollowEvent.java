@@ -22,16 +22,14 @@ import java.util.Date;
 public class FollowEvent implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
-
-
+    // 操作幂等键
+    String idempotencyKey;
     // 发起人
     private Long fromId;
     // 目标用户
     private Long toId;
     // 关注行为FOLLOW/UNFOLLOW
     private ActionType actionType;
-    // 操作幂等键
-    String idempotencyKey;
     // 操纵时间
     private Date timestamp;
 

@@ -46,10 +46,10 @@ public class SentinelRuleConfig {
 
         // 为资源 "selfAppropriateRankApi" 配置流控规则
         FlowRule selfAppropriateRankRule = new FlowRule();
-        selfRankRule.setResource("selfAppropriateRankApi");
-        selfRankRule.setGrade(RuleConstant.FLOW_GRADE_QPS);
-        selfRankRule.setCount(10);
-        rules.add(selfRankRule);
+        selfAppropriateRankRule.setResource("selfAppropriateRankApi");
+        selfAppropriateRankRule.setGrade(RuleConstant.FLOW_GRADE_QPS);
+        selfAppropriateRankRule.setCount(10);
+        rules.add(selfAppropriateRankRule);
 
 
         FlowRuleManager.loadRules(rules);

@@ -31,7 +31,7 @@ public class LoadBalanceController {
     private final CometDiscoveryService discoveryService;
     private final MemberDiscoveryCacheService cacheService;
     @Value("${comet.comet-service}")
-    private String COMET_SERVICE_NAME;
+    private String cometServiceName;
 
     @Autowired
     public LoadBalanceController(CometDiscoveryService discoveryService, MemberDiscoveryCacheService cacheService) {
@@ -50,7 +50,7 @@ public class LoadBalanceController {
             throw new ApiException(ResultCode.UNAUTHORIZED);
         }
         // 地理位置网络就近路由
-        CometInstance cometInstance = discoveryService.loadBalance(COMET_SERVICE_NAME, info);
+        CometInstance cometInstance = discoveryService.loadBalance(cometServiceName, info);
         // 用户所在comet信息加入缓存，用于点对点消息推送
         cacheService.cacheMemberCometConn(cometInstance.getServerId(), memberDto.getPlatformKey(), String.valueOf(memberDto.getMemberId()));
         return cometInstance;

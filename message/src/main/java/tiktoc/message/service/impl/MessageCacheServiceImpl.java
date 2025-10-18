@@ -28,7 +28,7 @@ public class MessageCacheServiceImpl implements MessageCacheService {
     private final MessageDatabaseService messageDatabaseService;
 
     @Value("${cache.empty_message_expire}")
-    private int EMPTY_CACHE_EXPIRE_SECONDS;
+    private int emptyCacheExpireSeconds;
 
     @Autowired
     public MessageCacheServiceImpl(RedisService redisService,
@@ -101,13 +101,13 @@ public class MessageCacheServiceImpl implements MessageCacheService {
         try {
             Object cachedData = redisService.get(cacheKey);
             if (cachedData == null) {
-                return null;
+                return Collections.emptyList();
             }
             // 如果Redis中是空列表，也应该返回空列表而不是null，避免重复查询数��库
             return objectToMessages(cachedData);
         } catch (Exception e) {
             log.error("Failed to load messages from Redis for key {}: {}", cacheKey, e.getMessage(), e);
-            return null;
+            return Collections.emptyList();
         }
     }
 
@@ -145,7 +145,7 @@ public class MessageCacheServiceImpl implements MessageCacheService {
         try {
             if (messages.isEmpty()) {
                 // 空消息列表设置较短的过期时间，防止缓存穿透
-                redisService.setIfAbsent(cacheKey, messages, Duration.ofSeconds(EMPTY_CACHE_EXPIRE_SECONDS));
+                redisService.setIfAbsent(cacheKey, messages, Duration.ofSeconds(emptyCacheExpireSeconds));
             } else {
                 redisService.set(cacheKey, messages);
             }

@@ -36,7 +36,6 @@ dubbo:
     timeout: 5000 # 默认超时时间
     retries: 2 # 重试次数
 
-
 bucket:
   size: 32
   routine-amount: 32
@@ -90,7 +89,6 @@ spring:
       discovery:
         server-addr: 127.0.0.1:8848
         metadata:
-          # 关键修正：将 instanceId 配置移到这里
           nacos:
             instanceId: srv-comet-1145141919810
             weight: 1

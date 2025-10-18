@@ -30,9 +30,9 @@ public class EntityPersistenceTask {
     private final RedisService redisService;
     private final DatabaseService databaseService;
     @Value("${cache.instance}")
-    private Integer INSTANCE_COUNT;
+    private Integer instanceCount;
     @Value("${cache.scan-count}")
-    private Integer SCAN_COUNT;
+    private Integer scanCount;
 
     @Autowired
     public EntityPersistenceTask(RedisService redisService, DatabaseService databaseService) {
@@ -59,7 +59,7 @@ public class EntityPersistenceTask {
             // 从所有分片检索用户
             List<CompletableFuture<List<ZSetMember>>> futures = new ArrayList<>();
 
-            for (int instanceIndex = 0; instanceIndex < INSTANCE_COUNT; instanceIndex++) {
+            for (int instanceIndex = 0; instanceIndex < instanceCount; instanceIndex++) {
                 final int index = instanceIndex;
                 CompletableFuture<List<ZSetMember>> future = CompletableFuture.supplyAsync(() ->
                         getInstanceMembers(leaderboardKey, index));
@@ -109,9 +109,9 @@ public class EntityPersistenceTask {
             for (int i = SCORE_RANGES.size() - 1; i >= 0; i -= 1) {
                 ConfigService.ScoreRange range = SCORE_RANGES.get(i);
                 String zsetKey = instanceKeyPrefix + range.suffix();
-                if (redisService.hasKey(zsetKey)) {
+                if (Boolean.TRUE.equals(redisService.hasKey(zsetKey))) {
                     // 获取该ZSET的TopN成员
-                    List<ZSetMember> members = redisService.zSetReverseRangeWithScores(zsetKey, 0, Long.MAX_VALUE);
+                    List<ZSetMember> members = redisService.zSetReverseRangeWithScores(zsetKey, 0L, Long.MAX_VALUE);
                     instanceMembers.addAll(members);
                 }
             }
@@ -129,7 +129,7 @@ public class EntityPersistenceTask {
             // 通过扫描Redis中的榜单数据Key来获取活跃榜单
             Set<LeaderboardInstance> leaderboardKeys = new HashSet<>();
             String pattern = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + "*";
-            Set<String> keys = redisService.scanKey(pattern, SCAN_COUNT);
+            Set<String> keys = redisService.scanKey(pattern, scanCount);
 
             for (String key : keys) {
                 // 从key中提取榜单标识

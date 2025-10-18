@@ -16,6 +16,7 @@ public class WhisperCommandBuilder {
     public static final String DEFAULT_EXECUTABLE = "whisper.exe";
     public static final String DEFAULT_MODEL = "ggml-tiny.bin";
 
+
     private final List<String> parts;
     private String executablePath;
     private String modelPath;

@@ -26,16 +26,12 @@ public class DatabaseServiceImpl implements DatabaseService {
     private final LmsLeaderboardRuleMapper ruleMapper;
     private final UmsMemberMapper memberMapper;
     private final SqlSessionTemplate kvSqlSessionTemplate;
-    private final SqlSessionTemplate relationSqlSessionTemplate;
-
 
     @Autowired
     public DatabaseServiceImpl(LmsLeaderboardConfigMapper configMapper,
                                UmsMemberMapper memberMapper,
                                LmsLeaderboardRuleMapper ruleMapper,
-                               @Qualifier("kvSqlSessionTemplate") SqlSessionTemplate kvSqlSessionTemplate,
-                               @Qualifier("relationSqlSessionTemplate") SqlSessionTemplate relationSqlSessionTemplate) {
-        this.relationSqlSessionTemplate = relationSqlSessionTemplate;
+                               @Qualifier("kvSqlSessionTemplate") SqlSessionTemplate kvSqlSessionTemplate) {
         this.configMapper = configMapper;
         this.memberMapper = memberMapper;
         this.ruleMapper = ruleMapper;

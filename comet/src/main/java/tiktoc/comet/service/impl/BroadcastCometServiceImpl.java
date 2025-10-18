@@ -24,7 +24,7 @@ import java.util.concurrent.CompletableFuture;
  * @since 1.0
  */
 @Slf4j
-@DubboService
+@DubboService(protocol = "dubbo")
 public class BroadcastCometServiceImpl implements BroadcastCometService {
 
     private final CometService cometService;

@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 
 @Service
 public class PostDatabaseServiceImpl implements PostDatabaseService {
+    private static final String EMPTY_LIKE_PLACEHOLDER = "EMPTY";
     private final PmsPostMapper postPublishMapper;
     private final PmsPostCounterMapper postCounterMapper;
     private final PmsPostLikeMapper postLikeMapper;
@@ -37,7 +38,7 @@ public class PostDatabaseServiceImpl implements PostDatabaseService {
      * PmsPostCounter转Map
      */
     private static Map<PostInteractionDto.InteractionType, Integer> extractCounterMap(PmsPostCounter counter) {
-        Map<PostInteractionDto.InteractionType, Integer> counterMap = new HashMap<>();
+        Map<PostInteractionDto.InteractionType, Integer> counterMap = new EnumMap<>(PostInteractionDto.InteractionType.class);
         if (counter != null) {
             counterMap.put(PostInteractionDto.InteractionType.VIEW, counter.getViewCount().intValue());
             counterMap.put(PostInteractionDto.InteractionType.LIKE, counter.getLikeCount().intValue());
@@ -143,11 +144,11 @@ public class PostDatabaseServiceImpl implements PostDatabaseService {
                     connection.zSetCommands().zAdd(
                             Objects.requireNonNull(redisService.getKeySerializer().serialize(outboxKey)),
                             -1L,
-                            Objects.requireNonNull(redisService.getValueSerializer().serialize("EMPTY")));
+                            Objects.requireNonNull(redisService.getValueSerializer().serialize(EMPTY_LIKE_PLACEHOLDER)));
                     // 删除空值
                     connection.zSetCommands().zRem(
                             Objects.requireNonNull(redisService.getKeySerializer().serialize(outboxKey)),
-                            Objects.requireNonNull(redisService.getValueSerializer().serialize("EMPTY")));
+                            Objects.requireNonNull(redisService.getValueSerializer().serialize(EMPTY_LIKE_PLACEHOLDER)));
                 }
 
                 // 计算并设置哈希值
@@ -191,8 +192,8 @@ public class PostDatabaseServiceImpl implements PostDatabaseService {
                             post -> (double) post.getCreateTime().getTime())));
         } else {
             // 如果没有发件箱内容，写入空值
-            redisService.zSetAdd(outBoxIdKey, "EMPTY", -1L);
-            redisService.zSetRemove(outBoxIdKey, "EMPTY");
+            redisService.zSetAdd(outBoxIdKey, EMPTY_LIKE_PLACEHOLDER, -1L);
+            redisService.zSetRemove(outBoxIdKey, EMPTY_LIKE_PLACEHOLDER);
         }
 
         // 写入post内容
@@ -235,8 +236,8 @@ public class PostDatabaseServiceImpl implements PostDatabaseService {
             redisService.zSetAddBatch(likeKey, likedPostIds);
         } else {
             // 创建空集合，避免重复查询数据库
-            redisService.zSetAdd(likeKey, "EMPTY", -1L);
-            redisService.zSetRemove(likeKey, "EMPTY");
+            redisService.zSetAdd(likeKey, EMPTY_LIKE_PLACEHOLDER, -1L);
+            redisService.zSetRemove(likeKey, EMPTY_LIKE_PLACEHOLDER);
         }
     }
 

@@ -72,19 +72,23 @@ public class ChannelCacheServiceImpl implements ChannelCacheService {
             String key = CacheKeyPrefix.ROOM_TYPE_PREFIX + memberId;
             Object value = redisService.hGet(key, platformKey);
             if (value instanceof String type) {
-                try {
-                    RoomType roomType = RoomType.valueOf(type);
-                    log.debug("Retrieved room type for member {}: {} -> {}", memberId, platformKey, roomType);
-                    return roomType;
-                } catch (IllegalArgumentException e) {
-                    log.warn("Invalid room type value '{}' for member {} platform {}", type, memberId, platformKey);
-                    return null;
-                }
+                return parseRoomType(type, memberId, platformKey);
             }
             log.debug("No room type found for member {} platform {}", memberId, platformKey);
             return null;
         } catch (Exception e) {
             log.error("Failed to get room type for member {} platform {}", memberId, platformKey, e);
+            return null;
+        }
+    }
+
+    private RoomType parseRoomType(String type, String memberId, String platformKey) {
+        try {
+            RoomType roomType = RoomType.valueOf(type);
+            log.debug("Retrieved room type for member {}: {} -> {}", memberId, platformKey, roomType);
+            return roomType;
+        } catch (IllegalArgumentException e) {
+            log.warn("Invalid room type value '{}' for member {} platform {}", type, memberId, platformKey);
             return null;
         }
     }
@@ -305,7 +309,7 @@ public class ChannelCacheServiceImpl implements ChannelCacheService {
                     deleteWatchAt(memberId, platformKey)
             };
 
-            long successCount = java.util.Arrays.stream(results).mapToLong(r -> r ? 1 : 0).sum();
+            long successCount = java.util.Arrays.stream(results).mapToLong(r -> Boolean.TRUE.equals(r) ? 1 : 0).sum();
             log.info("Member exit cleanup for {} on {}: {}/5 operations successful",
                     memberId, platformKey, successCount);
 

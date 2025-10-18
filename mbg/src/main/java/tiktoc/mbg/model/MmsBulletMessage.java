@@ -4,19 +4,13 @@ import java.io.Serializable;
 import java.util.Date;
 
 public class MmsBulletMessage implements Serializable {
-    private String id;
-
-    private Long roomId;
-
-    private Long memberId;
-
-    private String content;
-
-    private Integer messageAt;
-
-    private Date createTime;
-
     private static final long serialVersionUID = 1L;
+    private String id;
+    private Long roomId;
+    private Long memberId;
+    private String content;
+    private Integer messageAt;
+    private Date createTime;
 
     public String getId() {
         return id;

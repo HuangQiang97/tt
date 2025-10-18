@@ -9,7 +9,9 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import tiktoc.common.api.FollowCacheService;
 import tiktoc.common.constant.CacheKeyPrefix;
+import tiktoc.common.constant.ResultCode;
 import tiktoc.common.dto.post.PostPublish;
+import tiktoc.common.exception.ApiException;
 import tiktoc.common.service.RedisService;
 import tiktoc.post.service.PostPushService;
 
@@ -82,7 +84,7 @@ public class PostPushServiceImpl implements PostPushService {
 
         } catch (Exception e) {
             log.error("Failed to push post {} to fans of member {}", postId, memberId, e);
-            throw new RuntimeException("Failed to push post to fans", e);
+            throw new ApiException(ResultCode.PUSH_POST_FAILED);
         }
     }
 }

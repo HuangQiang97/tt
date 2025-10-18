@@ -1,5 +1,6 @@
 package tiktoc.mbg;
 
+import lombok.extern.slf4j.Slf4j;
 import org.mybatis.generator.api.MyBatisGenerator;
 import org.mybatis.generator.config.Configuration;
 import org.mybatis.generator.config.xml.ConfigurationParser;
@@ -14,6 +15,7 @@ import java.util.List;
  *
  * @author huangqiang
  */
+@Slf4j
 public class Generator {
     public static void main(String[] args) throws Exception {
         //MBG 执行过程中的警告信息
@@ -35,7 +37,7 @@ public class Generator {
         myBatisGenerator.generate(null);
         //输出警告信息
         for (String warning : warnings) {
-            System.out.println(warning);
+            log.warn(warning);
         }
     }
 }

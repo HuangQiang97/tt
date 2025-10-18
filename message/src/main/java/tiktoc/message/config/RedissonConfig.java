@@ -28,9 +28,9 @@ import java.util.List;
 public class RedissonConfig {
 
     @Value("${online.n-queue}")
-    private int QUEUE_COUNT;
+    private int queueCount;
     @Value("${online.queue-name}")
-    private String QUEUE_PREFIX;
+    private String queuePrefix;
 
     /**
      * 动态创建N个目标阻塞队列，在线事件入口
@@ -38,10 +38,10 @@ public class RedissonConfig {
     @Bean
     public List<RBlockingDeque<HeartBeatDto>> enterQueues(RedissonClient redissonClient) {
         List<RBlockingDeque<HeartBeatDto>> queues = new ArrayList<>();
-        for (int i = 0; i < QUEUE_COUNT; i++) {
-            queues.add(redissonClient.getBlockingDeque(QUEUE_PREFIX + i, new JsonJacksonCodec(HeartBeatDto.class.getClassLoader())));
+        for (int i = 0; i < queueCount; i++) {
+            queues.add(redissonClient.getBlockingDeque(queuePrefix + i, new JsonJacksonCodec(HeartBeatDto.class.getClassLoader())));
         }
-        log.info("Created {} blocking deque for online heartbeats", QUEUE_COUNT);
+        log.info("Created {} blocking deque for online heartbeats", queueCount);
         return queues;
     }
 
@@ -50,16 +50,16 @@ public class RedissonConfig {
      */
     @Bean
     public List<RDelayedQueue<HeartBeatDto>> exitQueues(RedissonClient redissonClient, List<RBlockingDeque<HeartBeatDto>> destinationQueues) {
-        if (destinationQueues.size() != QUEUE_COUNT) {
-            log.error("The number of destination queues does not match the configured queue count: expected {}, got {}", QUEUE_COUNT, destinationQueues.size());
+        if (destinationQueues.size() != queueCount) {
+            log.error("The number of destination queues does not match the configured queue count: expected {}, got {}", queueCount, destinationQueues.size());
             throw new ApiException(ResultCode.ILLEGAL_PARAMETER);
         }
         List<RDelayedQueue<HeartBeatDto>> queues = new ArrayList<>();
-        for (int i = 0; i < QUEUE_COUNT; i++) {
+        for (int i = 0; i < queueCount; i++) {
             RDelayedQueue<HeartBeatDto> delayedQueue = redissonClient.getDelayedQueue(destinationQueues.get(i));
             queues.add(delayedQueue);
         }
-        log.info("Created {} delayed queues for online heartbeats", QUEUE_COUNT);
+        log.info("Created {} delayed queues for online heartbeats", queueCount);
         return queues;
     }
 }

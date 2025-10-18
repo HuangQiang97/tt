@@ -11,7 +11,6 @@ import tiktoc.mbg.model.LmsLeaderboardRule;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 public class ConfigServiceImpl implements ConfigService {
@@ -54,7 +53,7 @@ public class ConfigServiceImpl implements ConfigService {
         return configList.stream()
                 .filter(LeaderboardConfig.class::isInstance)
                 .map(LeaderboardConfig.class::cast)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
@@ -88,7 +87,7 @@ public class ConfigServiceImpl implements ConfigService {
         return ruleList.stream()
                 .filter(LmsLeaderboardRule.class::isInstance)
                 .map(LmsLeaderboardRule.class::cast)
-                .collect(Collectors.toList());
+                .toList();
     }
 
 

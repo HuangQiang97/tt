@@ -11,7 +11,7 @@ import tiktoc.task.domain.ProcessContext;
 import tiktoc.task.worker.finish.MarkChunkCompleteWorker;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -39,8 +39,8 @@ public class UpdateStatusPipeline extends AbstractPipeline {
         String chunkId = parent.getParameter(ProcessParamConstant.CHUNK_ID);
         // 流水线入口和出口
         List<Map<WorkerEndpointName, Object>> wrappers = new ArrayList<>(2);
-        wrappers.add(new HashMap<>());
-        wrappers.add(new HashMap<>());
+        wrappers.add(new EnumMap<>(WorkerEndpointName.class));
+        wrappers.add(new EnumMap<>(WorkerEndpointName.class));
 
         WorkerWrapper<ChunkProcessContext, Boolean> markChunkCompleteWrapper = new WorkerWrapper.Builder<ChunkProcessContext, Boolean>()
                 .worker(markChunkCompleteWorker)

@@ -6,37 +6,27 @@ import java.io.Serializable;
 import java.util.Date;
 
 public class LmsLeaderboardConfig implements Serializable {
+    private static final long serialVersionUID = 1L;
     @Schema(title = "主键ID")
     private Long id;
-
     @Schema(title = "榜单业务唯一标识")
     private String rankId;
-
     @Schema(title = "榜单可读名称")
     private String rankName;
-
     @Schema(title = "榜单状态, 1:启用, 0:禁用")
     private Boolean status;
-
     @Schema(title = "触发榜单更新的事件类型列表")
     private String triggerEvents;
-
     @Schema(title = "榜单统计主体类型")
     private String entityType;
-
     @Schema(title = "构成子榜单的维度键列表")
     private String dimensionKeys;
-
     @Schema(title = "时间粒度列表")
     private String timeGranularities;
-
     @Schema(title = "创建时间")
     private Date createTime;
-
     @Schema(title = "最后更新时间")
     private Date updateTime;
-
-    private static final long serialVersionUID = 1L;
 
     public Long getId() {
         return id;

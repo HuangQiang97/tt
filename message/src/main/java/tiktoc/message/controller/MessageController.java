@@ -154,7 +154,7 @@ public class MessageController {
      * pushVideoRoomApi 的 Sentinel block handler
      */
     public CommonResult<Boolean> handlePushVideoRoomBlock(PushMessageReq payload, BlockException ex) {
-        log.warn("API /msg/video blocked by Sentinel: {}", ex.getClass().getSimpleName(), ex);
+        log.warn("API /msg/video blocked by Sentinel: {}{}{}", ex.getClass().getSimpleName(), ex, payload);
         return CommonResult.failed(HttpStatus.TOO_MANY_REQUESTS, ResultCode.FOLLOW_SERVER_BUSY);
     }
 
@@ -162,7 +162,7 @@ public class MessageController {
      * pushLiveRoomApi 的 Sentinel block handler
      */
     public CommonResult<Boolean> handlePushLiveRoomBlock(PushMessageReq payload, BlockException ex) {
-        log.warn("API /msg/live blocked by Sentinel: {}", ex.getClass().getSimpleName(), ex);
+        log.warn("API /msg/live blocked by Sentinel: {}{}{}", ex.getClass().getSimpleName(), ex, payload);
         return CommonResult.failed(HttpStatus.TOO_MANY_REQUESTS, ResultCode.FOLLOW_SERVER_BUSY);
     }
 
@@ -170,7 +170,7 @@ public class MessageController {
      * pushMembersApi 的 Sentinel block handler
      */
     public CommonResult<Boolean> handlePushMembersBlock(PushMessageReq payload, BlockException ex) {
-        log.warn("API /msg/member blocked by Sentinel: {}", ex.getClass().getSimpleName(), ex);
+        log.warn("API /msg/member blocked by Sentinel: {}{}{}", ex.getClass().getSimpleName(), ex, payload);
         return CommonResult.failed(HttpStatus.TOO_MANY_REQUESTS, ResultCode.FOLLOW_SERVER_BUSY);
     }
 
@@ -178,7 +178,7 @@ public class MessageController {
      * broadcastApi 的 Sentinel block handler
      */
     public CommonResult<Boolean> handleBroadcastBlock(PushMessageReq payload, BlockException ex) {
-        log.warn("API /msg/broadcast blocked by Sentinel: {}", ex.getClass().getSimpleName(), ex);
+        log.warn("API /msg/broadcast blocked by Sentinel: {}{}{}", ex.getClass().getSimpleName(), ex, payload);
         return CommonResult.failed(HttpStatus.TOO_MANY_REQUESTS, ResultCode.FOLLOW_SERVER_BUSY);
     }
 
@@ -195,7 +195,7 @@ public class MessageController {
      * roomCtl 的 Sentinel block handler
      */
     public CommonResult<Boolean> handleRoomCtlBlock(PushMessageReq payload, BlockException ex) {
-        log.warn("API /msg/video blocked by Sentinel: {}", ex.getClass().getSimpleName(), ex);
+        log.warn("API /msg/roomCtl blocked by Sentinel: {}{}{}", ex.getClass().getSimpleName(), ex, payload);
         return CommonResult.failed(HttpStatus.TOO_MANY_REQUESTS, ResultCode.FOLLOW_SERVER_BUSY);
     }
 }

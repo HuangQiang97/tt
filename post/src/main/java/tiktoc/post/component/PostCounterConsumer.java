@@ -54,7 +54,7 @@ public class PostCounterConsumer implements Consumer<Map<Long, Integer>> {
             List<Long> absentPostIds = IntStream.range(0, postIdsToCheck.size())
                     .filter(i -> {
                         Object result = existResults.get(i);
-                        return result instanceof Boolean && !(Boolean) result;
+                        return result instanceof Boolean ans && !ans;
                     })
                     .mapToObj(postIdsToCheck::get)
                     .toList();

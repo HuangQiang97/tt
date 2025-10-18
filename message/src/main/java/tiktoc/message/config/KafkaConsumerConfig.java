@@ -62,7 +62,7 @@ public class KafkaConsumerConfig {
         // 批量消费错误处理 - 使用更简单的配置
         DefaultErrorHandler errorHandler = new DefaultErrorHandler(new FixedBackOff(1000L, 3));
         // 设置错误处理策略：不重试，直接记录日志
-        errorHandler.setRetryListeners((record, ex, deliveryAttempt) -> {
+        errorHandler.setRetryListeners((data, ex, deliveryAttempt) -> {
             // 记录重试日志
             // 可以在这里添加自定义的重试逻辑
         });

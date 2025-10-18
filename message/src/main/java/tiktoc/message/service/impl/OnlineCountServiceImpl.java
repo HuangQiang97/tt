@@ -28,7 +28,7 @@ public class OnlineCountServiceImpl implements OnlineCountService {
 
     private final OnlineCountDao onlineCountDao;
     // 在线状态的最大有效时间
-    private final Duration MAX_OFFLINE_TIME = Duration.ofSeconds(180);
+    private final Duration maxOfflineTime = Duration.ofSeconds(180);
     // k=roomId,v=onlineCount
     private Map<String, Integer> globalRoomCount;
 
@@ -99,9 +99,9 @@ public class OnlineCountServiceImpl implements OnlineCountService {
         // 检查在线信息是否已过期
         Instant updatedInstant = Instant.ofEpochSecond(cometOnlineDto.getUpdated());
         Duration timeSinceUpdate = Duration.between(updatedInstant, now);
-        if (timeSinceUpdate.compareTo(MAX_OFFLINE_TIME) > 0) {
+        if (timeSinceUpdate.compareTo(maxOfflineTime) > 0) {
             log.warn("Online data for server {} is stale (updated {}s ago, deadline {}s). Deleting.",
-                    server, timeSinceUpdate.getSeconds(), MAX_OFFLINE_TIME);
+                    server, timeSinceUpdate.getSeconds(), maxOfflineTime);
             if (!onlineCountDao.deleteServerOnline(server)) {
                 log.warn("Failed to delete online data for server {}", server);
             }

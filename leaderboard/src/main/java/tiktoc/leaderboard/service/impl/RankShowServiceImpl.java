@@ -7,9 +7,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tiktoc.common.constant.CacheKeyPrefix;
+import tiktoc.common.constant.ResultCode;
 import tiktoc.common.dto.leaderboard.LeaderboardMemberVo;
 import tiktoc.common.dto.member.MemberVo;
 import tiktoc.common.dto.post.ZSetMember;
+import tiktoc.common.exception.ApiException;
 import tiktoc.common.service.RedisService;
 import tiktoc.leaderboard.service.ConfigService;
 import tiktoc.leaderboard.service.DatabaseService;
@@ -18,9 +20,9 @@ import tiktoc.mbg.model.UmsMember;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.stream.Collectors;
 
 import static tiktoc.leaderboard.service.ConfigService.SCORE_RANGES;
 
@@ -33,13 +35,13 @@ public class RankShowServiceImpl implements RankShowService {
 
     // 实例数量
     @Value("${cache.instance}")
-    private Integer INSTANCE_COUNT;
+    private Integer instanceCount;
     // 上下文用户数量
     @Value("${cache.show-context-size}")
-    private int CONTEXT_SIZE;
+    private int contextSize;
 
     @Value("${cache.score-buffer-ratio}")
-    private double SCORE_BUFFER_RATIO;
+    private double scoreBufferRatio;
 
     @Autowired
     public RankShowServiceImpl(DatabaseService databaseService, RedisService redisService) {
@@ -59,7 +61,7 @@ public class RankShowServiceImpl implements RankShowService {
             return cached.stream()
                     .filter(LeaderboardMemberVo.class::isInstance)
                     .map(LeaderboardMemberVo.class::cast)
-                    .collect(Collectors.toList());
+                    .toList();
         }
 
         Object leaderObject = redisService.get(key);
@@ -67,7 +69,7 @@ public class RankShowServiceImpl implements RankShowService {
             List<LeaderboardMemberVo> leaders = leaderList.stream()
                     .filter(LeaderboardMemberVo.class::isInstance)
                     .map(LeaderboardMemberVo.class::cast)
-                    .collect(Collectors.toList());
+                    .toList();
             JdHotKeyStore.forceSet(key, leaders);
             return leaders;
         }
@@ -103,13 +105,51 @@ public class RankShowServiceImpl implements RankShowService {
             List<RankedMember> finalMembers = completeNeighbors(candidateMembers, entityInfo, leaderboardKey);
 
             // 应用层聚合、排序、筛选最终结果
-            return buildNeighbors(finalMembers, memberId, globalRank, CONTEXT_SIZE);
+            return buildNeighbors(finalMembers, memberId, globalRank, contextSize);
 
         } catch (Exception e) {
             log.error("查询用户排名失败: memberId={}, rankId={}, subKey={}",
                     memberId, rankId, subKey, e);
             return Collections.emptyList();
         }
+    }
+
+    /**
+     * 构建最终结果
+     */
+    private List<LeaderboardMemberVo> buildNeighbors(List<RankedMember> members, Long targetEntityId,
+                                                     int entityGlobalRank, int contextSize) {
+        // 按分数降序排序
+        members.sort((a, b) -> Double.compare(b.score, a.score));
+
+        // 找到目标用户位置
+        int entityIndex = -1;
+        for (int i = 0; i < members.size(); i++) {
+            if (members.get(i).entityId.equals(targetEntityId)) {
+                entityIndex = i;
+                break;
+            }
+        }
+
+        if (entityIndex == -1) {
+            return List.of();
+        }
+
+        // 确定返回范围
+        int start = Math.max(0, entityIndex - contextSize);
+        int end = Math.min(members.size(), entityIndex + contextSize + 1);
+
+        List<LeaderboardMemberVo> result = new ArrayList<>();
+        for (int i = start; i < end; i++) {
+            RankedMember member = members.get(i);
+            // 计算该成员的准确全局排名
+            int memberGlobalRank = entityGlobalRank + (i - entityIndex);
+
+            LeaderboardMemberVo memberVo = createMemberVo(member, memberGlobalRank);
+            result.add(memberVo);
+        }
+
+        return result;
     }
 
     @Override
@@ -138,11 +178,12 @@ public class RankShowServiceImpl implements RankShowService {
             long estimatedRankOffset = estimatedRankOffset(entityScoreInfo, quantileMap);
 
             // 估算排名
-            double estimatedRank = countHigher + estimatedRankOffset;
+            double estimatedRank = (double) countHigher + estimatedRankOffset;
 
             // 计算百分比，量化到5%精度
+
             int percentage = (int) (Math.round(estimatedRank / totalMembers * 20) * 5);
-            return String.format("%d%%", Math.min(100, Math.max(0, percentage)));
+            return String.format("%d%%", Math.clamp(percentage, 0, 100));
 
         } catch (Exception e) {
             log.error("计算用户排名百分比失败: memberId={}, rankId={}, subKey={}",
@@ -180,7 +221,7 @@ public class RankShowServiceImpl implements RankShowService {
             }
         }
 
-        return null;
+        return Collections.emptyMap();
     }
 
     /**
@@ -191,14 +232,14 @@ public class RankShowServiceImpl implements RankShowService {
 
         // 先从本地缓存获取
         Object localCache = JdHotKeyStore.getValue(totalCacheKey);
-        if (localCache instanceof Number) {
-            return ((Number) localCache).longValue();
+        if (localCache instanceof Number count) {
+            return count.longValue();
         }
 
         // 从Redis获取
         Object redisCache = redisService.get(totalCacheKey);
-        if (redisCache instanceof Number) {
-            Long total = ((Number) redisCache).longValue();
+        if (redisCache instanceof Number count) {
+            Long total = count.longValue();
             JdHotKeyStore.forceSet(totalCacheKey, total);
             return total;
         }
@@ -271,7 +312,7 @@ public class RankShowServiceImpl implements RankShowService {
         // 并发查询所有实例
         List<CompletableFuture<Long>> futures = new ArrayList<>();
 
-        for (int i = 0; i < INSTANCE_COUNT; i++) {
+        for (int i = 0; i < instanceCount; i++) {
             final int instanceIndex = i;
             CompletableFuture<Long> future = CompletableFuture.supplyAsync(() -> {
                 String zsetKey = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + leaderboardKey +
@@ -292,10 +333,15 @@ public class RankShowServiceImpl implements RankShowService {
                 .mapToLong(future -> {
                     try {
                         return future.get();
+                    } catch (InterruptedException e) {
+                        log.warn("获取分数区间排名结果失败", e);
+                        Thread.currentThread().interrupt();
+                        throw new ApiException(ResultCode.QUERY_RANK_OFFSET_FAILED);
                     } catch (Exception e) {
                         log.warn("获取分数区间排名结果失败", e);
-                        return 0L;
+                        throw new ApiException(ResultCode.QUERY_RANK_OFFSET_FAILED);
                     }
+
                 })
                 .sum();
     }
@@ -307,9 +353,9 @@ public class RankShowServiceImpl implements RankShowService {
         double score = entityInfo.score;
 
         // 估算需要的分数范围以获取足够的邻居
-        double scoreBuffer = score * SCORE_BUFFER_RATIO;
+        double scoreBuffer = score * scoreBufferRatio;
         // 防止buffer过小
-        double minScore = Math.min(Math.max(0, score - scoreBuffer), entityInfo.scoreRange.minScore());
+        double minScore = Math.clamp(score - scoreBuffer, 0, entityInfo.scoreRange.minScore());
         double maxScore = Math.max(score + scoreBuffer, entityInfo.scoreRange.maxScore());
 
         // 确定涉及的分数区间
@@ -327,50 +373,63 @@ public class RankShowServiceImpl implements RankShowService {
      * 并发查询所有实例中分数范围内的用户
      */
     private List<RankedMember> queryMemberInRange(String leaderboardKey, ScoreQueryRange queryRange) {
-        List<CompletableFuture<List<RankedMember>>> futures = new ArrayList<>();
-
-        for (int instanceIndex = 0; instanceIndex < INSTANCE_COUNT; instanceIndex++) {
-            final int index = instanceIndex;
-            CompletableFuture<List<RankedMember>> future = CompletableFuture.supplyAsync(() -> {
-                List<RankedMember> instanceMembers = new ArrayList<>();
-                for (String rangeSuffix : queryRange.involvedRanges) {
-                    String zsetKey = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + leaderboardKey +
-                            ":" + index + ":" + rangeSuffix;
-                    try {
-                        List<ZSetMember> members = redisService.zsetRangeByScoreWithScores(zsetKey,
-                                queryRange.minScore, queryRange.maxScore, 0, -1);
-                        if (members != null) {
-                            for (ZSetMember member : members) {
-                                try {
-                                    instanceMembers.add(new RankedMember(member.getValue(), member.getScore(), rangeSuffix, index));
-                                } catch (NumberFormatException e) {
-                                    log.warn("解析entityId失败: {}", member.getValue());
-                                }
-                            }
-                        }
-                    } catch (Exception e) {
-                        log.warn("查询分数范围成员失败: instance={}, range={}", index, rangeSuffix, e);
-                    }
-                }
-                return instanceMembers;
-            }, executorService);
-            futures.add(future);
+        if (queryRange == null || queryRange.involvedRanges() == null || queryRange.involvedRanges().isEmpty()) {
+            return Collections.emptyList();
         }
 
-        // 等待所有查询完成并合并结果
+        List<CompletableFuture<List<RankedMember>>> futures = java.util.stream.IntStream
+                .range(0, instanceCount)
+                .mapToObj(idx -> CompletableFuture.supplyAsync(
+                        () -> fetchMembersForInstance(leaderboardKey, queryRange, idx),
+                        executorService))
+                .toList();
+
         List<RankedMember> allMembers = futures.stream()
-                .flatMap(future -> {
+                .flatMap(f -> {
                     try {
-                        return future.get().stream();
+                        return f.get().stream();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        log.warn("获取成员分数分布", e);
+                        throw new ApiException(ResultCode.QUERY_SCORE_DISTRIBUTION_FAILED);
                     } catch (Exception e) {
-                        log.warn("获取实例查询结果失败", e);
-                        return java.util.stream.Stream.empty();
+                        log.warn("获取成员分数分布", e);
+                        throw new ApiException(ResultCode.QUERY_SCORE_DISTRIBUTION_FAILED);
                     }
                 })
-                .collect(Collectors.toList());
+                .toList();
 
-        // 设置成员所属的分数区间
-        for (RankedMember member : allMembers) {
+        assignScoreRanges(allMembers);
+        return allMembers;
+    }
+
+    // 单实例成员获取逻辑（供范围查询使用）
+    private List<RankedMember> fetchMembersForInstance(String leaderboardKey,
+                                                       ScoreQueryRange queryRange,
+                                                       int instanceIndex) {
+        List<RankedMember> instanceMembers = new ArrayList<>();
+        for (String rangeSuffix : queryRange.involvedRanges()) {
+            String zsetKey = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + leaderboardKey +
+                    ":" + instanceIndex + ":" + rangeSuffix;
+            try {
+                List<ZSetMember> members = redisService.zsetRangeByScoreWithScores(
+                        zsetKey, queryRange.minScore(), queryRange.maxScore(), 0, -1);
+                if (members != null && !members.isEmpty()) {
+                    for (ZSetMember m : members) {
+                        instanceMembers.add(new RankedMember(m.getValue(), m.getScore(), rangeSuffix, instanceIndex));
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("查询分数范围成员失败: instance={}, range={}", instanceIndex, rangeSuffix, e);
+            }
+        }
+        return instanceMembers;
+    }
+
+    // 补全缺失的分数区间标识
+    private void assignScoreRanges(List<RankedMember> members) {
+        if (members == null || members.isEmpty()) return;
+        for (RankedMember member : members) {
             if (member.scoreRange == null || member.scoreRange.isEmpty()) {
                 for (ConfigService.ScoreRange range : ConfigService.SCORE_RANGES) {
                     if (member.score >= range.minScore() && member.score < range.maxScore()) {
@@ -380,8 +439,6 @@ public class RankShowServiceImpl implements RankShowService {
                 }
             }
         }
-
-        return allMembers;
     }
 
     /**
@@ -404,7 +461,7 @@ public class RankShowServiceImpl implements RankShowService {
         List<RankedMember> result = new ArrayList<>(candidateMembers);
 
         // 检查上方邻居是否足够
-        int neededAbove = CONTEXT_SIZE - index;
+        int neededAbove = contextSize - index;
         if (neededAbove > 0) {
             List<RankedMember> additionalAbove = queryAdditionalNeighbors(
                     leaderboardKey, entityInfo.score, true, neededAbove);
@@ -412,7 +469,7 @@ public class RankShowServiceImpl implements RankShowService {
         }
 
         // 检查下方邻居是否足够
-        int neededBelow = CONTEXT_SIZE - (candidateMembers.size() - index - 1);
+        int neededBelow = contextSize - (candidateMembers.size() - index - 1);
         if (neededBelow > 0) {
             List<RankedMember> additionalBelow = queryAdditionalNeighbors(
                     leaderboardKey, entityInfo.score, false, neededBelow);
@@ -479,95 +536,59 @@ public class RankShowServiceImpl implements RankShowService {
      */
     private List<RankedMember> queryMemberInRange(String leaderboardKey, ConfigService.ScoreRange range,
                                                   boolean fromTop, int maxCount) {
-        List<CompletableFuture<List<RankedMember>>> futures = new ArrayList<>();
+        if (range == null || maxCount <= 0) return Collections.emptyList();
+        String rangeSuffix = range.suffix();
+        Comparator<RankedMember> cmp = fromTop
+                ? Comparator.comparingDouble(r -> r.score)
+                : (a, b) -> Double.compare(b.score, a.score);
 
-        // 为每个实例创建异步任务
-        for (int instanceIndex = 0; instanceIndex < INSTANCE_COUNT; instanceIndex++) {
-            final int index = instanceIndex;
-            CompletableFuture<List<RankedMember>> future = CompletableFuture.supplyAsync(() -> {
-                String zsetKey = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + leaderboardKey + ":" + index + ":" + range.suffix();
+        List<CompletableFuture<List<RankedMember>>> futures = java.util.stream.IntStream
+                .range(0, instanceCount)
+                .mapToObj(i -> CompletableFuture.supplyAsync(
+                        () -> fetchRangeMembers(leaderboardKey, rangeSuffix, fromTop, maxCount, i),
+                        executorService))
+                .toList();
 
-                List<RankedMember> instanceMembers = new ArrayList<>();
-                try {
-                    List<ZSetMember> members;
-                    if (fromTop) {
-                        members = redisService.zSetRangeWithScores(zsetKey, 0, maxCount - 1);
-                    } else {
-                        members = redisService.zSetReverseRangeWithScores(zsetKey, 0, maxCount - 1);
-                    }
-
-                    if (members != null) {
-                        for (ZSetMember member : members) {
-                            try {
-                                Long entityId = member.getValue();
-                                instanceMembers.add(new RankedMember(entityId, member.getScore(), range.suffix(), index));
-                            } catch (NumberFormatException e) {
-                                log.warn("解析entityId失败: {}", member.getValue());
-                            }
+        try {
+            return futures.stream()
+                    .map(f -> {
+                        try {
+                            return f.get();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new ApiException(ResultCode.QUERY_SCORE_RANGE_FAILED);
+                        } catch (ExecutionException e) {
+                            throw new ApiException(ResultCode.QUERY_SCORE_RANGE_FAILED);
                         }
-                    }
-                } catch (Exception e) {
-                    log.warn("查询实例{}分数区间{}内成员失败", index, range.suffix(), e);
-                }
-
-                return instanceMembers;
-            }, executorService);
-
-            futures.add(future);
+                    })
+                    .flatMap(List::stream)
+                    .sorted(cmp)
+                    .limit(maxCount)
+                    .toList();
+        } catch (ApiException e) {
+            log.warn("聚合分数区间成员失败: key={}, range={}", leaderboardKey, rangeSuffix, e);
+            return Collections.emptyList();
         }
-
-        // 等待所有查询完成并合并结果
-        List<RankedMember> allMembers = futures.stream()
-                .flatMap(future -> {
-                    try {
-                        return future.get().stream();
-                    } catch (Exception e) {
-                        log.warn("获取实例查询结果失败", e);
-                        return java.util.stream.Stream.empty();
-                    }
-                }).sorted((a, b) -> fromTop ?
-                        Double.compare(a.score, b.score) : Double.compare(b.score, a.score)).toList();
-
-        // 限制数量
-        return allMembers.stream().limit(maxCount).collect(Collectors.toList());
     }
 
-    /**
-     * 构建最终结果
-     */
-    private List<LeaderboardMemberVo> buildNeighbors(List<RankedMember> members, Long targetEntityId,
-                                                     int entityGlobalRank, int contextSize) {
-        // 按分数降序排序
-        members.sort((a, b) -> Double.compare(b.score, a.score));
-
-        // 找到目标用户位置
-        int entityIndex = -1;
-        for (int i = 0; i < members.size(); i++) {
-            if (members.get(i).entityId.equals(targetEntityId)) {
-                entityIndex = i;
-                break;
+    // 抽取单实例成员获取逻辑
+    private List<RankedMember> fetchRangeMembers(String leaderboardKey, String rangeSuffix,
+                                                 boolean fromTop, int maxCount, int instanceIndex) {
+        String zsetKey = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + leaderboardKey + ":" + instanceIndex + ":" + rangeSuffix;
+        try {
+            List<ZSetMember> raw = fromTop
+                    ? redisService.zSetRangeWithScores(zsetKey, 0L, maxCount - 1L)
+                    : redisService.zSetReverseRangeWithScores(zsetKey, 0L, maxCount - 1L);
+            if (raw == null || raw.isEmpty()) return Collections.emptyList();
+            List<RankedMember> converted = new ArrayList<>(raw.size());
+            for (ZSetMember m : raw) {
+                converted.add(new RankedMember(m.getValue(), m.getScore(), rangeSuffix, instanceIndex));
             }
+            return converted;
+        } catch (Exception e) {
+            log.warn("实例查询失败: instance={}, key={}, range={}", instanceIndex, zsetKey, rangeSuffix, e);
+            return Collections.emptyList();
         }
-
-        if (entityIndex == -1) {
-            return List.of();
-        }
-
-        // 确定返回范围
-        int start = Math.max(0, entityIndex - contextSize);
-        int end = Math.min(members.size(), entityIndex + contextSize + 1);
-
-        List<LeaderboardMemberVo> result = new ArrayList<>();
-        for (int i = start; i < end; i++) {
-            RankedMember member = members.get(i);
-            // 计算该成员的准确全局排名
-            int memberGlobalRank = entityGlobalRank + (i - entityIndex);
-
-            LeaderboardMemberVo memberVo = createMemberVo(member, memberGlobalRank);
-            result.add(memberVo);
-        }
-
-        return result;
     }
 
     /**
@@ -580,9 +601,8 @@ public class RankShowServiceImpl implements RankShowService {
             // 先从缓存获取成员信息
             Object memberObj = redisService.get(memberKey);
 
-            if (memberObj instanceof MemberVo memberVo) {
-                return new LeaderboardMemberVo(memberVo.memberId(), memberVo.memberName(),
-                        member.score.intValue(), globalRank);
+            if (memberObj instanceof MemberVo(Long memberId, String memberName)) {
+                return new LeaderboardMemberVo(memberId, memberName, member.score.intValue(), globalRank);
             }
 
             // 缓存不存在，从数据库加载
@@ -611,7 +631,7 @@ public class RankShowServiceImpl implements RankShowService {
         }
 
         // 所在的Redis实例
-        int instanceIndex = Math.abs(memberId.hashCode()) % INSTANCE_COUNT;
+        int instanceIndex = Math.abs(memberId.hashCode()) % instanceCount;
 
         // 获取用户位置映射
         String entityLocationKey = CacheKeyPrefix.LEADERBOARD_MEMBER_LOCATION_PREDIX + leaderboardKey;

@@ -7,13 +7,10 @@ import java.util.Date;
 
 @Builder
 public class UmsFollowing implements Serializable {
-    private String id;
-
-    private Short state;
-
-    private Date updateTime;
-
     private static final long serialVersionUID = 1L;
+    private String id;
+    private Short state;
+    private Date updateTime;
 
     public String getId() {
         return id;

@@ -47,7 +47,7 @@ public class HeartBeatCheckTask {
     private ExecutorService virtualThreadExecutor;
     private volatile boolean running = true;
     @Value("${online.max-heartbeat}")
-    private long MAX_HEARTBEAT_TIME;
+    private long maxHeartbeatTime;
 
     @Autowired
     public HeartBeatCheckTask(List<RBlockingDeque<HeartBeatDto>> blockingDeque,
@@ -128,7 +128,7 @@ public class HeartBeatCheckTask {
         Object lastHeartbeatTime = redisService.hGet(key, platformKey);
 
         // 离线判断
-        if (lastHeartbeatTime == null || (Instant.now().getEpochSecond() - Long.parseLong(lastHeartbeatTime.toString())) > MAX_HEARTBEAT_TIME) {
+        if (lastHeartbeatTime == null || (Instant.now().getEpochSecond() - Long.parseLong(lastHeartbeatTime.toString())) > maxHeartbeatTime) {
             log.info("Member {} is offline.", platformKey);
             // 获得用户当前平台room类型和Id
             String roomTypeKey = CacheKeyPrefix.ROOM_TYPE_PREFIX + memberId;

@@ -15,6 +15,8 @@ import java.util.List;
  */
 @Configuration
 public class ProcessConfig {
+    // 视频元数据redis key前缀
+    public static final String VIDEO_METADATA_PREFIX = CacheKeyPrefix.VIDEO_METADATA_PREFIX;
     // 编码配置
     // 音频编码器
     @Value("${context.audio-encoder}")
@@ -49,7 +51,6 @@ public class ProcessConfig {
     // 生成封面
     @Value("${context.timeout.generate-cover}")
     public int generateCoverTimeout;
-
     // 文件保存配置
     // 文件路径前缀
     @Value("${context.base-path}")
@@ -75,7 +76,6 @@ public class ProcessConfig {
     // 下载文件夹
     @Value("${context.download-dir}")
     public String downloadPathPrefix;
-
     // 运行环境
     @Value("${context.ffmpeg-path}")
     public String ffmpegPath;
@@ -83,13 +83,11 @@ public class ProcessConfig {
     public String fontPath;
     @Value("${context.ffprobe-path}")
     public String ffprobePath;
-
     // whisper配置
     @Value("${context.whisper-path}")
     public String whisperPath;
     @Value("${context.whisper-model}")
     public String whisperModelPath;
-
     // 文件上传配置
     @Value("${context.video-upload-prefix}")
     public String uploadVideoPrefix;
@@ -97,7 +95,4 @@ public class ProcessConfig {
     public String uploadCoverPrefix;
     @Value("${context.subtitle-upload-prefix}")
     public String uploadSubtitlePrefix;
-
-    // 视频元数据redis key前缀
-    public String metadataKeyPrefix = CacheKeyPrefix.VIDEO_METADATA_PREFIX;
 }

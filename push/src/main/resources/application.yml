@@ -47,7 +47,6 @@ dubbo:
   registry:
     address: nacos://127.0.0.1:8848
   application:
-    # 修正：应用名称应该是 srv-push，不是 srv-post
     name: srv-push
     qos-enable: false # Dubbo 3.x 建议关闭 QOS 端口，避免冲突或按需开启并配置端口
   consumer:
@@ -55,7 +54,6 @@ dubbo:
     timeout: 5000 # 默认超时时间
     retries: 2 # 重试次数
     router: serverIdRouter # 启用自定义路由器
-
 logging:
   level:
     root: INFO

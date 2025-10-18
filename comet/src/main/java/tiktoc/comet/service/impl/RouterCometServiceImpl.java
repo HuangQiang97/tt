@@ -19,7 +19,7 @@ import java.util.concurrent.CompletableFuture;
  * @since 1.0
  */
 @Slf4j
-@DubboService(parameters = {"nacos.instanceId", "srv-comet-1145141919810"})
+@DubboService(protocol = "dubbo", parameters = {"nacos.instanceId", "srv-comet-1145141919810"})
 public class RouterCometServiceImpl implements RouterCometService {
     private final CometService cometService;
     private final ChannelManageService channelManageService;

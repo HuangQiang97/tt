@@ -6,25 +6,19 @@ import java.io.Serializable;
 import java.util.Date;
 
 public class PmsPostCounter implements Serializable {
+    private static final long serialVersionUID = 1L;
     @Schema(title = "动态ID (主键/外键)")
     private Long id;
-
     @Schema(title = "查看数")
     private Long viewCount;
-
     @Schema(title = "点赞数")
     private Long likeCount;
-
     @Schema(title = "评论数")
     private Long commentCount;
-
     @Schema(title = "转发数")
     private Long forwardCount;
-
     @Schema(title = "最后同步时间")
     private Date lastSyncedAt;
-
-    private static final long serialVersionUID = 1L;
 
     public Long getId() {
         return id;

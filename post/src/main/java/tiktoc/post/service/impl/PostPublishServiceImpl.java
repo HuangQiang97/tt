@@ -19,7 +19,6 @@ import tiktoc.post.service.PostPublishService;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -87,7 +86,7 @@ public class PostPublishServiceImpl implements PostPublishService {
      */
     private void savePost(PostPublish dto) {
         String key = CacheKeyPrefix.POST_CONTENT_PREFIX + dto.getId();
-        redisService.set(key, dto); // 修正：保存dto对象
+        redisService.set(key, dto);
     }
 
     /**
@@ -99,15 +98,15 @@ public class PostPublishServiceImpl implements PostPublishService {
     }
 
     /**
-     * 获得发帖发件箱postId，计算checkSum - 修正：按时间排序后计算哈希
+     * 获得发帖发件箱postId，计算checkSum
      */
     private void updateOutboxCheckSum(Long memberId) {
         String outboxKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_PREFIX + memberId;
-        // 修正：获取按时间倒序排列的postId列表，确保哈希计算一致性
+        // 获取按时间倒序排列的postId列表，确保哈希计算一致性
         List<Long> outbox = redisService.zSetRangeByScoreDesc(outboxKey, 0, Double.MAX_VALUE, Integer.MAX_VALUE)
                 .stream()
                 .map(ZSetMember::getValue)
-                .collect(Collectors.toList());
+                .toList();
         int hash = Objects.hash(outbox);
         String checkSumKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_CHECKSUM_PREFIX + memberId;
         redisService.set(checkSumKey, hash);

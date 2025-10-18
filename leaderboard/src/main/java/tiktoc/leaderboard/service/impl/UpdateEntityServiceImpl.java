@@ -42,13 +42,13 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
     private final DatabaseService databaseService;
     private final RedisService redisService;
     private final RedisTemplate<String, Object> redisTemplate;
-    private DefaultRedisScript<Long> UPDATE_SCORE_SCRIPT;
+    private DefaultRedisScript<Long> updateScoreScript;
     // redis实例数量
     @Value("${cache.instance}")
-    private Integer INSTANCE_COUNT;
+    private Integer instanceCount;
 
     @Value("${cache-policy}")
-    private String CACHE_POLICY;
+    private String cachePolicy;
 
     @Autowired
     public UpdateEntityServiceImpl(DatabaseService databaseService, RedisService redisService, RedisTemplate<String, Object> redisTemplate) {
@@ -62,9 +62,9 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
      */
     @PostConstruct
     public void init() {
-        UPDATE_SCORE_SCRIPT = new DefaultRedisScript<>();
-        UPDATE_SCORE_SCRIPT.setResultType(Long.class);
-        UPDATE_SCORE_SCRIPT.setScriptSource(new ResourceScriptSource(new ClassPathResource("lua/update_score.lua")));
+        updateScoreScript = new DefaultRedisScript<>();
+        updateScoreScript.setResultType(Long.class);
+        updateScoreScript.setScriptSource(new ResourceScriptSource(new ClassPathResource("lua/update_score.lua")));
         log.info("Update Leaderboard Lua script loaded successfully.");
     }
 
@@ -104,15 +104,9 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
             log.info("开始更新排行榜数据: {}, 更新成员数: {}", leaderBoardKey, entityIds.size());
             // 只在cache aside策略下触发从数据库加载数据
             // through策略通过redis aof+rdb初始化数据，数据库只作为持久化存储
-            if ("aside".equals(CACHE_POLICY)) {
-                if (!inCache(leaderBoardKey)) {
-                    log.info("榜单 {} 在缓存中不存在，尝试从数据库加载", leaderBoardKey);
-                    try {
-                        initLeaderboard(rankId, subKey, leaderBoardKey);
-                    } catch (Exception e) {
-                        log.warn("新榜单：{}", leaderBoardKey, e);
-                    }
-                }
+            if ("aside".equals(cachePolicy) && !inCache(leaderBoardKey)) {
+                log.info("榜单 {} 在缓存中不存在，尝试从数据库加载", leaderBoardKey);
+                initLeaderboard(rankId, subKey, leaderBoardKey);
             }
 
             // 分组
@@ -142,7 +136,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
         String entityLocationKey = CacheKeyPrefix.LEADERBOARD_MEMBER_LOCATION_PREDIX + leaderBoardKey;
 
         for (Long entityId : entityIds) {
-            int instanceIndex = calculateEntityHash(entityId) % INSTANCE_COUNT;
+            int instanceIndex = Math.abs(entityId.hashCode()) % instanceCount;
             ConfigService.ScoreRange oldRange = getEntityOldRange(leaderBoardKey, entityId);
             double newScore = calculator.calculate(leaderBoardKey, entityId, oldRange, instanceIndex);
             ConfigService.ScoreRange newRange = findScoreRangeByScore(newScore);
@@ -162,11 +156,11 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
         String keyBase = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + leaderBoardKey;
 
         // 检查所有Redis实例中是否存在榜单数据
-        for (int i = 0; i < INSTANCE_COUNT; i++) {
+        for (int i = 0; i < instanceCount; i++) {
             // 检查基于分数区间的ZSET是否存在
             for (ConfigService.ScoreRange range : SCORE_RANGES) {
                 String key = keyBase + SEPARATOR + i + SEPARATOR + range.suffix();
-                if (redisService.hasKey(key)) {
+                if (Boolean.TRUE.equals(redisService.hasKey(key))) {
                     return true;
                 }
             }
@@ -212,10 +206,10 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
         Map<Integer, List<LmsLeaderboardData>> instanceGroups = new HashMap<>();
         String entityLocationKey = CacheKeyPrefix.LEADERBOARD_MEMBER_LOCATION_PREDIX + leaderBoardKey;
 
-        for (LmsLeaderboardData record : leaderBoardRecord) {
-            Long entityId = record.getEntityId();
-            int instanceIndex = calculateEntityHash(entityId) % INSTANCE_COUNT;
-            instanceGroups.computeIfAbsent(instanceIndex, k -> new ArrayList<>()).add(record);
+        for (LmsLeaderboardData leaderboardData : leaderBoardRecord) {
+            Long entityId = leaderboardData.getEntityId();
+            int instanceIndex = Math.abs(entityId.hashCode()) % instanceCount;
+            instanceGroups.computeIfAbsent(instanceIndex, k -> new ArrayList<>()).add(leaderboardData);
         }
 
         // 并行初始化各个Redis实例的数据
@@ -240,12 +234,12 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
         Map<String, List<LmsLeaderboardData>> scoreRangeGroups = new HashMap<>();
         Map<Long, String> entityLocationMap = new HashMap<>();
 
-        for (LmsLeaderboardData record : instanceData) {
-            Double score = record.getScore();
+        for (LmsLeaderboardData leaderboardData : instanceData) {
+            Double score = leaderboardData.getScore();
             ConfigService.ScoreRange targetRange = findScoreRangeByScore(score);
 
-            scoreRangeGroups.computeIfAbsent(targetRange.suffix(), k -> new ArrayList<>()).add(record);
-            entityLocationMap.put(record.getEntityId(), targetRange.suffix());
+            scoreRangeGroups.computeIfAbsent(targetRange.suffix(), k -> new ArrayList<>()).add(leaderboardData);
+            entityLocationMap.put(leaderboardData.getEntityId(), targetRange.suffix());
         }
 
         // 批量保存到Redis
@@ -256,11 +250,11 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
                 List<LmsLeaderboardData> rangeData = rangeEntry.getValue();
                 String zsetKey = instanceKeyPrefix + rangeSuffix;
 
-                for (LmsLeaderboardData record : rangeData) {
+                for (LmsLeaderboardData leaderboardData : rangeData) {
                     connection.zSetCommands().zAdd(
                             zsetKey.getBytes(),
-                            record.getScore(),
-                            String.valueOf(record.getEntityId()).getBytes()
+                            leaderboardData.getScore(),
+                            String.valueOf(leaderboardData.getEntityId()).getBytes()
                     );
                 }
             }
@@ -278,14 +272,6 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
         });
 
         log.debug("实例 {} 数据初始化完成，记录数: {}", instanceIndex, instanceData.size());
-    }
-
-    /**
-     * 计算EntityID的哈希值
-     */
-    private int calculateEntityHash(Long entityId) {
-        // 使用简单但有效的哈希算法确保均匀分布
-        return Math.abs(entityId.hashCode());
     }
 
     /**
@@ -329,7 +315,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
                 // 避免默认的JSON序列化器
                 @SuppressWarnings("unchecked")
                 Long result = redisTemplate.execute(
-                        UPDATE_SCORE_SCRIPT,
+                        updateScoreScript,
                         StringRedisSerializer.UTF_8, // argsSerializer: 强制使用字符串序列化器处理参数
                         (RedisSerializer<Long>) redisTemplate.getValueSerializer(),
                         keys,
@@ -374,7 +360,7 @@ public class UpdateEntityServiceImpl implements UpdateEntityService {
      * 获取分布式锁
      */
     private void acquireDistributedLock(String lockKey, String lockValue) {
-        while (!redisService.setIfAbsent(lockKey, lockValue, Duration.ofSeconds(LOCK_TIMEOUT_SECONDS))) {
+        while (Boolean.FALSE.equals(redisService.setIfAbsent(lockKey, lockValue, Duration.ofSeconds(LOCK_TIMEOUT_SECONDS)))) {
             log.debug("获取锁失败，等待重试，lockKey: {}", lockKey);
             try {
                 Thread.sleep(100);

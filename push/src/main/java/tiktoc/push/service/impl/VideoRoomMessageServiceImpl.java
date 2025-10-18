@@ -37,7 +37,7 @@ public class VideoRoomMessageServiceImpl implements VideoRoomMessageService {
     private final AtomicLong droppedMessageCount = new AtomicLong(0);
     private final AtomicLong processedMessageCount = new AtomicLong(0);
 
-    @DubboReference(cluster = "broadcast", check = false, timeout = 5000)
+    @DubboReference(protocol = "dubbo", cluster = "broadcast", check = false, timeout = 5000)
     private BroadcastCometService broadcastCometService;
 
     @Autowired

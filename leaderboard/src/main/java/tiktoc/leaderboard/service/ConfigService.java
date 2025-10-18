@@ -11,7 +11,7 @@ public interface ConfigService {
     String SEPARATOR = ":";
     int LOCK_TIMEOUT_SECONDS = 3;
     // 分数区间配置
-    List<ConfigServiceImpl.ScoreRange> SCORE_RANGES = Arrays.asList(
+    List<ConfigService.ScoreRange> SCORE_RANGES = Arrays.asList(
             new ConfigServiceImpl.ScoreRange(0, 100, "[0-100)"),
             new ConfigServiceImpl.ScoreRange(100, 200, "[100-200)"),
             new ConfigServiceImpl.ScoreRange(200, 300, "[200-300)"),

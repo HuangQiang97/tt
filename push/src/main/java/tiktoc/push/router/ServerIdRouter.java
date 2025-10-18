@@ -13,7 +13,6 @@ import tiktoc.common.api.RouterCometService;
 import tiktoc.common.constant.DubboRouterKey;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * 根据 RpcContext attachment 中的 target.server.id 筛选 Provider Invoker.
@@ -41,8 +40,6 @@ public class ServerIdRouter extends AbstractRouter {
         if (CollectionUtils.isEmpty(invokers)) {
             return invokers;
         }
-
-        // 修正：使用接口类型判断，更加准确
         Class<?> serviceInterface = null;
         if (!invokers.isEmpty()) {
             serviceInterface = invokers.get(0).getInterface();
@@ -78,14 +75,14 @@ public class ServerIdRouter extends AbstractRouter {
                             invokerUrl.getAddress(), currentServerId, matches);
                     return matches;
                 })
-                .collect(Collectors.toList());
+                .toList();
 
         if (CollectionUtils.isEmpty(result)) {
             log.warn("ServerIdRouter: No provider found matching target.server.id = {}. Available invokers: {}",
                     targetServerId,
                     invokers.stream()
                             .map(invoker -> invoker.getUrl().getAddress() + ":" + invoker.getUrl().getParameter(INSTANCE_ID_KEY))
-                            .collect(Collectors.toList()));
+                            .toList());
             // 如果没有匹配的实例，返回所有实例作为降级策略
             return invokers;
         } else {

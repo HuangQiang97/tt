@@ -41,7 +41,7 @@ public class MemberMessageServiceImpl implements MemberMessageService {
     private final AtomicLong droppedMessageCount = new AtomicLong(0);
     private final AtomicLong processedMessageCount = new AtomicLong(0);
 
-    @DubboReference(check = false)
+    @DubboReference(check = false, protocol = "dubbo")
     private RouterCometService routerCometService;
 
     @Autowired
@@ -54,7 +54,7 @@ public class MemberMessageServiceImpl implements MemberMessageService {
         // 消费者行为
         Consumer<PushMembersReq> memberChanConsumer = req -> {
             try {
-                // 修正：使用 RpcContext.getContext() 并在调用前设置
+                // 使用 RpcContext.getContext() 并在调用前设置
                 RpcContext.getContext().setAttachment(DubboRouterKey.TARGET_SERVER_ID_KEY, req.getServerId());
                 routerCometService.pushMembers(req);
                 processedMessageCount.incrementAndGet();

@@ -67,7 +67,7 @@ public class ExtractMetadataWorker extends BaseWorker<ChunkProcessContext, Boole
             throw new ApiException(ResultCode.EXTRACT_METADATA_FAILED);
         }
         String metaData = result.output();
-        String key = config.metadataKeyPrefix + videoId + ":" + chunkId;
+        String key = config.VIDEO_METADATA_PREFIX + videoId + ":" + chunkId;
         redisService.set(key, metaData);
         log.info("Metadata extracted and saved to Redis for {}-{}", videoId, chunkId);
         return true;

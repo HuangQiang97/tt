@@ -37,7 +37,7 @@ public class MemberDiscoveryCacheServiceImpl implements MemberDiscoveryCacheServ
     @Override
     public Map<String, String> getKeysByMemberIds(List<String> memberIds) {
 
-        return redisService.multiHashGet(memberIds, (memberId) -> CacheKeyPrefix.MEMBER_COMET_CONN_PREFIX + memberId);
+        return redisService.multiHashGet(memberIds, memberId -> CacheKeyPrefix.MEMBER_COMET_CONN_PREFIX + memberId);
     }
 
 }

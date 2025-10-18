@@ -28,9 +28,9 @@ public class BroadcastMessageServiceImpl implements tiktoc.push.service.Broadcas
     // 消息消费者
     private final ChannelProcessor<BroadcastReq> processor;
     @Value("${push.broadcast.max-retry:128}")
-    private int MAX_RETRY = 128;
+    private int maxRetry = 128;
     // 远程comet服务
-    @DubboReference(cluster = "broadcast", check = false, timeout = 5000)
+    @DubboReference(cluster = "broadcast", check = false, timeout = 5000, protocol = "dubbo")
     private BroadcastCometService broadcastCometService;
 
     @Autowired
@@ -59,14 +59,14 @@ public class BroadcastMessageServiceImpl implements tiktoc.push.service.Broadcas
         // 广播消息不可丢失，但避免无限阻塞，增加超时机制
         int retryCount = 0;
 
-        while (retryCount < MAX_RETRY) {
+        while (retryCount < maxRetry) {
             try {
                 if (broadcastChan.offer(payload, 100, TimeUnit.MILLISECONDS)) {
                     return; // 成功放入队列
                 }
                 retryCount++;
                 if (retryCount % 10 == 0) {
-                    log.warn("Broadcast queue is full, retry count: {}/{}", retryCount, MAX_RETRY);
+                    log.warn("Broadcast queue is full, retry count: {}/{}", retryCount, maxRetry);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -75,7 +75,7 @@ public class BroadcastMessageServiceImpl implements tiktoc.push.service.Broadcas
             }
         }
 
-        log.error("Failed to enqueue broadcast message after {} retries, message may be lost", MAX_RETRY);
+        log.error("Failed to enqueue broadcast message after {} retries, message may be lost", maxRetry);
     }
 
     @Override

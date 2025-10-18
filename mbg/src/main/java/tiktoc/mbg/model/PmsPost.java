@@ -6,14 +6,11 @@ import java.io.Serializable;
 import java.util.Date;
 
 public class PmsPost implements Serializable {
+    private static final long serialVersionUID = 1L;
     @Schema(title = "动态ID (主键)")
     private Long id;
-
     @Schema(title = "发布用户ID (外键)")
     private Long memberId;
-
-    private static final long serialVersionUID = 1L;
-
     @Schema(title = "动态文本内容")
     private String content;
     @Schema(title = "创建时间")

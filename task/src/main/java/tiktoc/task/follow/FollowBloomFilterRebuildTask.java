@@ -2,7 +2,7 @@ package tiktoc.task.follow;
 
 
 import com.github.pagehelper.Page;
-import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.page.PageMethod;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,7 +46,7 @@ public class FollowBloomFilterRebuildTask extends AbstractBloomFilterRebuildTask
     @Override
     protected List<UmsFollowing> loadData(int batchSize, int batchCount) {
         log.info("[{}] Loading follow relations from database...", getFilterType());
-        try (Page<UmsFollowing> ignored = PageHelper.startPage(batchCount, batchSize)) {
+        try (Page<UmsFollowing> ignored = PageMethod.startPage(batchCount, batchSize)) {
             UmsFollowingExample example = new UmsFollowingExample();
             example.setOrderByClause("id");
             return relationsMapper.selectByExample(example);
@@ -55,14 +55,14 @@ public class FollowBloomFilterRebuildTask extends AbstractBloomFilterRebuildTask
 
 
     @Override
-    protected long getFromId(UmsFollowing record) {
-        return FollowUtil.extractMember0(record.getId());
+    protected long getFromId(UmsFollowing t) {
+        return FollowUtil.extractMember0(t.getId());
 
     }
 
     @Override
-    protected long getToId(UmsFollowing record) {
-        return FollowUtil.extractMember1(record.getId());
+    protected long getToId(UmsFollowing t) {
+        return FollowUtil.extractMember1(t.getId());
     }
 
     @Override

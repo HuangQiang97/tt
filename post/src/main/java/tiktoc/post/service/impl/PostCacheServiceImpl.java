@@ -18,7 +18,6 @@ import tiktoc.post.service.PostCacheService;
 import tiktoc.post.service.PostDatabaseService;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * post缓存服务
@@ -39,7 +38,7 @@ public class PostCacheServiceImpl implements PostCacheService {
     )
     private FollowCacheService followCacheService;
     @Value("${feed.page-size}")
-    private int PAGE_SIZE;
+    private int pageSize;
 
     @Autowired
     public PostCacheServiceImpl(RedisService redisService, PostDatabaseService databaseService, MemberFilter likeFilter) {
@@ -52,7 +51,7 @@ public class PostCacheServiceImpl implements PostCacheService {
     private static void checkExist(List<Long> absentLocalCacheMemberIds, List<Object> absentMemberIdsObject, List<Long> existRedisCacheMemberIds, List<Long> absentRedisCacheMemberIds) {
         for (int i = 0; i < absentLocalCacheMemberIds.size(); i++) {
             Long memberId = absentLocalCacheMemberIds.get(i);
-            if (absentMemberIdsObject.get(i) instanceof Boolean exists && exists) {
+            if (absentMemberIdsObject.get(i) instanceof Boolean exists && Boolean.TRUE.equals(exists)) {
                 existRedisCacheMemberIds.add(memberId);
             } else {
                 absentRedisCacheMemberIds.add(memberId);
@@ -66,7 +65,7 @@ public class PostCacheServiceImpl implements PostCacheService {
     @Override
     public int outboxPostHashFromRedis(Long memberId) {
         String outboxHashKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_CHECKSUM_PREFIX + memberId;
-        if (!redisService.hasKey(outboxHashKey)) {
+        if (Boolean.FALSE.equals(redisService.hasKey(outboxHashKey))) {
             databaseService.initOutbox(memberId);
         }
         if (redisService.get(outboxHashKey) instanceof Integer hash) {
@@ -80,7 +79,7 @@ public class PostCacheServiceImpl implements PostCacheService {
      */
     private List<ZSetMember> outboxPostIdFromRedis(Long memberId) {
         String outboxKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_PREFIX + memberId;
-        if (redisService.hasKey(outboxKey)) {
+        if (Boolean.TRUE.equals(redisService.hasKey(outboxKey))) {
             return redisService.zSetRangeByScoreDesc(outboxKey, 0, Double.MAX_VALUE, Integer.MAX_VALUE);
 
         }
@@ -102,7 +101,7 @@ public class PostCacheServiceImpl implements PostCacheService {
         // 获得发件箱post内容
         return (redisService.multiGet(postIds.stream()
                         .map(postId -> CacheKeyPrefix.POST_CONTENT_PREFIX + postId)
-                        .collect(Collectors.toList()))
+                        .toList())
                 .stream().map(item -> {
                     if (item instanceof PostPublish postPublish) {
                         return postPublish;
@@ -121,9 +120,9 @@ public class PostCacheServiceImpl implements PostCacheService {
     public List<PostPublish> inboxPost(Long memberId, Long maxTimestamp) {
         // 获得发件箱postId
         String inboxKey = CacheKeyPrefix.MEMBER_POST_INBOX_PREFIX + memberId;
-        // 修正：使用开区间，排除等于maxTimestamp的帖子
+        // 使用开区间，排除等于maxTimestamp的帖子
         List<ZSetMember> inboxIds = redisService.zSetRangeByScoreDesc(inboxKey, 0,
-                maxTimestamp == Long.MAX_VALUE ? maxTimestamp : maxTimestamp - 0.1, PAGE_SIZE);
+                maxTimestamp == Long.MAX_VALUE ? maxTimestamp : maxTimestamp - 0.1, pageSize);
         if (inboxIds == null || inboxIds.isEmpty()) {
             return Collections.emptyList();
         }
@@ -141,7 +140,7 @@ public class PostCacheServiceImpl implements PostCacheService {
         if (postIds == null || postIds.isEmpty()) {
             return Collections.emptyMap();
         }
-        Map<Long, PostPublish> postPublishes = new HashMap<>(postIds.size());
+        Map<Long, PostPublish> postPublishes = HashMap.newHashMap(postIds.size());
         // 查询本地缓存
         List<Long> absentLocalCachePostIds = new ArrayList<>();
         for (Long postId : postIds) {
@@ -223,38 +222,75 @@ public class PostCacheServiceImpl implements PostCacheService {
         }
 
         List<PostPublish> outboxEntries = new ArrayList<>();
-        // 尝试本地获取
-        List<Long> absentLocalCacheMemberIds = new ArrayList<>();
-        for (Long memberId : memberIds) {
-            String outboxKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_PREFIX + memberId;
-            Object outboxObject = JdHotKeyStore.getValue(outboxKey);
-            // local cache中降序排列，只取timestamp前最大的PAGE_SIZE个
-            int readCount = 0;
-            if (outboxObject instanceof List<?> outboxList) {
-                for (Object item : outboxList) {
-                    if (readCount >= PAGE_SIZE) { // 修正：使用>=而不是>
-                        break;
-                    }
-                    // 修正：排除等于maxTimestamp的帖子
-                    if (item instanceof PostPublish postPublish &&
-                            postPublish.getCreateTime().getTime() < maxTimestamp) {
-                        outboxEntries.add(postPublish);
-                        readCount++;
-                    }
-                }
-            } else {
-                absentLocalCacheMemberIds.add(memberId);
-            }
-        }
+        List<Long> absentLocalCacheMemberIds = processLocalCache(memberIds, maxTimestamp, outboxEntries);
+
         if (absentLocalCacheMemberIds.isEmpty()) {
             return outboxEntries;
         }
 
-        // 尝试从redis获取
-        // 找到redis中缺失成员
+        processRemoteCache(absentLocalCacheMemberIds, maxTimestamp, outboxEntries);
+        return outboxEntries;
+    }
+
+    /**
+     * 处理本地缓存，返回本地缓存缺失的成员ID列表
+     */
+    private List<Long> processLocalCache(List<Long> memberIds, Long maxTimestamp, List<PostPublish> outboxEntries) {
+        List<Long> absentLocalCacheMemberIds = new ArrayList<>();
+
+        for (Long memberId : memberIds) {
+            String outboxKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_PREFIX + memberId;
+            Object outboxObject = JdHotKeyStore.getValue(outboxKey);
+
+            if (outboxObject instanceof List<?> outboxList) {
+                addPostsFromLocalCache(outboxList, maxTimestamp, outboxEntries);
+            } else {
+                absentLocalCacheMemberIds.add(memberId);
+            }
+        }
+        return absentLocalCacheMemberIds;
+    }
+
+    /**
+     * 从本地缓存列表中添加符合条件的帖子
+     */
+    private void addPostsFromLocalCache(List<?> outboxList, Long maxTimestamp, List<PostPublish> outboxEntries) {
+        int readCount = 0;
+        for (Object item : outboxList) {
+            if (readCount >= pageSize) {
+                break;
+            }
+            if (item instanceof PostPublish postPublish &&
+                    postPublish.getCreateTime().getTime() < maxTimestamp) {
+                outboxEntries.add(postPublish);
+                readCount++;
+            }
+        }
+    }
+
+    /**
+     * 处理远程缓存（Redis和数据库）
+     */
+    private void processRemoteCache(List<Long> absentLocalCacheMemberIds, Long maxTimestamp, List<PostPublish> outboxEntries) {
         List<Long> absentRedisCacheMemberIds = new ArrayList<>();
         List<Long> existRedisCacheMemberIds = new ArrayList<>();
 
+        // 检查Redis中存在的成员
+        checkRedisExistence(absentLocalCacheMemberIds, existRedisCacheMemberIds, absentRedisCacheMemberIds);
+
+        // 处理数据库回源
+        processDatabaseSource(absentRedisCacheMemberIds, maxTimestamp, outboxEntries);
+
+        // 处理Redis存在的部分
+        processRedisSource(existRedisCacheMemberIds, maxTimestamp, outboxEntries);
+    }
+
+    /**
+     * 检查Redis中成员存在性
+     */
+    private void checkRedisExistence(List<Long> absentLocalCacheMemberIds,
+                                     List<Long> existRedisCacheMemberIds,
+                                     List<Long> absentRedisCacheMemberIds) {
         RedisSerializer<String> serializer = redisService.getKeySerializer();
         List<Object> absentMemberIdsObject = redisService.executePipelined(connection -> {
             for (Long memberId : absentLocalCacheMemberIds) {
@@ -264,44 +300,52 @@ public class PostCacheServiceImpl implements PostCacheService {
             return null;
         });
         checkExist(absentLocalCacheMemberIds, absentMemberIdsObject, existRedisCacheMemberIds, absentRedisCacheMemberIds);
+    }
 
-        // 从数据库回源，每个用户获取maxTimestamp前PAGE_SIZE条数据
-        if (!absentRedisCacheMemberIds.isEmpty()) {
-            try { // 修正：添加异常处理
-                Map<Long, List<PostPublish>> dataBasePosts = databaseService.initOutboxBatch(absentRedisCacheMemberIds);
-                for (Map.Entry<Long, List<PostPublish>> postListEntry : dataBasePosts.entrySet()) {
-                    Long memberId = postListEntry.getKey();
-                    List<PostPublish> postPublishes = postListEntry.getValue();
-                    // 发件箱加入本地缓存
-                    saveToLocalCache(memberId, postPublishes);
-                    // 每个用户取出maxTimestamp前PAGE_SIZE条数据
-                    postPublishes.stream()
-                            .filter(postPublish -> postPublish.getCreateTime().getTime() < maxTimestamp)
-                            .limit(PAGE_SIZE)
-                            .forEach(outboxEntries::add);
-                }
-            } catch (Exception e) {
-                log.error("从数据库批量加载发件箱失败，memberIds: {}", absentRedisCacheMemberIds, e);
-                // 继续处理Redis中存在的部分
-            }
+    /**
+     * 处理数据库回源
+     */
+    private void processDatabaseSource(List<Long> absentRedisCacheMemberIds, Long maxTimestamp, List<PostPublish> outboxEntries) {
+        if (absentRedisCacheMemberIds.isEmpty()) {
+            return;
         }
 
-        // 从redis获取存在部分
+        try {
+            Map<Long, List<PostPublish>> dataBasePosts = databaseService.initOutboxBatch(absentRedisCacheMemberIds);
+            for (Map.Entry<Long, List<PostPublish>> postListEntry : dataBasePosts.entrySet()) {
+                Long memberId = postListEntry.getKey();
+                List<PostPublish> postPublishes = postListEntry.getValue();
+                saveToLocalCache(memberId, postPublishes);
+                addFilteredPosts(postPublishes, maxTimestamp, outboxEntries);
+            }
+        } catch (Exception e) {
+            log.error("从数据库批量加载发件箱失败，memberIds: {}", absentRedisCacheMemberIds, e);
+        }
+    }
+
+    /**
+     * 处理Redis存在的部分
+     */
+    private void processRedisSource(List<Long> existRedisCacheMemberIds, Long maxTimestamp, List<PostPublish> outboxEntries) {
         for (Long memberId : existRedisCacheMemberIds) {
-            try { // 修正：添加异常处理
+            try {
                 List<PostPublish> postPublishes = outboxPostFromRedis(memberId);
                 saveToLocalCache(memberId, postPublishes);
-                // 每个用户取出maxTimestamp前PAGE_SIZE条数据
-                postPublishes.stream()
-                        .filter(postPublish -> postPublish.getCreateTime().getTime() < maxTimestamp)
-                        .limit(PAGE_SIZE)
-                        .forEach(outboxEntries::add);
+                addFilteredPosts(postPublishes, maxTimestamp, outboxEntries);
             } catch (Exception e) {
                 log.warn("从Redis加载用户{}发件箱失败", memberId, e);
-                // 继续处理其他用户
             }
         }
-        return outboxEntries;
+    }
+
+    /**
+     * 添加过滤后的帖子到结果列表
+     */
+    private void addFilteredPosts(List<PostPublish> postPublishes, Long maxTimestamp, List<PostPublish> outboxEntries) {
+        postPublishes.stream()
+                .filter(postPublish -> postPublish.getCreateTime().getTime() < maxTimestamp)
+                .limit(pageSize)
+                .forEach(outboxEntries::add);
     }
 
     /**
@@ -309,10 +353,25 @@ public class PostCacheServiceImpl implements PostCacheService {
      */
     private Map<Long, Map<PostInteractionDto.InteractionType, Integer>> postInteractionCounterBatchFromRedis(List<Long> postIds) {
         Map<Long, Map<PostInteractionDto.InteractionType, Integer>> counters = new HashMap<>();
+        if (postIds == null || postIds.isEmpty()) {
+            return counters;
+        }
 
-        // 找到redis中不存在数据的帖子ID
-        List<Long> absentInRedisIds = new ArrayList<>();
+        PartitionResult partition = partitionExistingIds(postIds);
+        // 读取已有的 Redis 计数器
+        if (!partition.existIds.isEmpty()) {
+            loadCountersFromRedis(partition.existIds, counters);
+        }
+        // 回源缺失部分
+        if (!partition.absentIds.isEmpty()) {
+            loadMissingCountersFromDb(partition.absentIds, counters);
+        }
+        return counters;
+    }
+
+    private PartitionResult partitionExistingIds(List<Long> postIds) {
         List<Long> existInRedisIds = new ArrayList<>();
+        List<Long> absentInRedisIds = new ArrayList<>();
         RedisSerializer<String> keySerializer = redisService.getKeySerializer();
 
         List<Object> existsResults = redisService.executePipelined(connection -> {
@@ -324,62 +383,80 @@ public class PostCacheServiceImpl implements PostCacheService {
         });
 
         for (int i = 0; i < postIds.size(); i++) {
-            if (existsResults.get(i) instanceof Boolean exists && exists) {
+            if (existsResults.get(i) instanceof Boolean exists && Boolean.TRUE.equals(exists)) {
                 existInRedisIds.add(postIds.get(i));
             } else {
                 absentInRedisIds.add(postIds.get(i));
             }
         }
-
-        // 从Redis获取存在的计数器数据
-        if (!existInRedisIds.isEmpty()) {
-            List<Object> counterResults = redisService.executePipelined(connection -> {
-                for (Long postId : existInRedisIds) {
-                    String counterKey = CacheKeyPrefix.POST_INTERACTION_COUNTER_PREFIX + postId;
-                    connection.hashCommands().hGetAll(Objects.requireNonNull(keySerializer.serialize(counterKey)));
-                }
-                return null;
-            });
-
-            for (int i = 0; i < existInRedisIds.size(); i++) {
-                Long postId = existInRedisIds.get(i);
-                Object counterObj = counterResults.get(i);
-                if (counterObj instanceof Map<?, ?> counterMap) {
-                    Map<PostInteractionDto.InteractionType, Integer> counter = new HashMap<>();
-                    counterMap.forEach((key, value) -> {
-                        try {
-                            if (key instanceof String keyStr && value instanceof Integer count) {
-                                PostInteractionDto.InteractionType type = PostInteractionDto.InteractionType.valueOf(keyStr);
-                                counter.put(type, count);
-                            }
-                        } catch (Exception e) {
-                            log.warn("解析计数器数据失败，postId: {}, key: {}, value: {}", postId, key, value, e);
-                        }
-                    });
-                    counters.put(postId, counter);
-                }
-            }
-        }
-
-        // 批量从数据库回源缺失的数据到Redis
-        if (!absentInRedisIds.isEmpty()) {
-            try {
-                counters.putAll(databaseService.initPostCounterBatch(absentInRedisIds));
-            } catch (Exception e) {
-                log.error("从数据库加载计数器失败，postIds: {}", absentInRedisIds, e);
-                // 为失败的帖子设置默认计数器
-                for (Long postId : absentInRedisIds) {
-                    Map<PostInteractionDto.InteractionType, Integer> defaultCounter = new HashMap<>();
-                    for (PostInteractionDto.InteractionType type : PostInteractionDto.InteractionType.values()) {
-                        defaultCounter.put(type, 0);
-                    }
-                    counters.put(postId, defaultCounter);
-                }
-            }
-        }
-
-        return counters;
+        return new PartitionResult(existInRedisIds, absentInRedisIds);
     }
+
+    private void loadCountersFromRedis(List<Long> existIds,
+                                       Map<Long, Map<PostInteractionDto.InteractionType, Integer>> counters) {
+        if (existIds.isEmpty()) {
+            return;
+        }
+        RedisSerializer<String> keySerializer = redisService.getKeySerializer();
+        List<Object> counterResults = redisService.executePipelined(connection -> {
+            for (Long postId : existIds) {
+                String counterKey = CacheKeyPrefix.POST_INTERACTION_COUNTER_PREFIX + postId;
+                connection.hashCommands().hGetAll(Objects.requireNonNull(keySerializer.serialize(counterKey)));
+            }
+            return null;
+        });
+
+        for (int i = 0; i < existIds.size(); i++) {
+            Long postId = existIds.get(i);
+            Object counterObj = counterResults.get(i);
+            Map<PostInteractionDto.InteractionType, Integer> parsed = parseRedisCounter(counterObj, postId);
+            if (parsed != null) {
+                counters.put(postId, parsed);
+            }
+        }
+    }
+
+    private void loadMissingCountersFromDb(List<Long> absentIds,
+                                           Map<Long, Map<PostInteractionDto.InteractionType, Integer>> counters) {
+        if (absentIds.isEmpty()) {
+            return;
+        }
+        try {
+            counters.putAll(databaseService.initPostCounterBatch(absentIds));
+        } catch (Exception e) {
+            log.error("从数据库加载计数器失败，postIds: {}", absentIds, e);
+            for (Long postId : absentIds) {
+                counters.put(postId, emptyCounter());
+            }
+        }
+    }
+
+    private Map<PostInteractionDto.InteractionType, Integer> parseRedisCounter(Object counterObj, Long postId) {
+        if (!(counterObj instanceof Map<?, ?> counterMap)) {
+            return Collections.emptyMap();
+        }
+        Map<PostInteractionDto.InteractionType, Integer> counter = new EnumMap<>(PostInteractionDto.InteractionType.class);
+        counterMap.forEach((key, value) -> {
+            try {
+                if (key instanceof String keyStr && value instanceof Integer count) {
+                    PostInteractionDto.InteractionType type = PostInteractionDto.InteractionType.valueOf(keyStr);
+                    counter.put(type, count);
+                }
+            } catch (Exception e) {
+                log.warn("解析计数器数据失败，postId: {}, key: {}, value: {}", postId, key, value, e);
+            }
+        });
+        return counter;
+    }
+
+    private Map<PostInteractionDto.InteractionType, Integer> emptyCounter() {
+        Map<PostInteractionDto.InteractionType, Integer> defaultCounter = new EnumMap<>(PostInteractionDto.InteractionType.class);
+        for (PostInteractionDto.InteractionType type : PostInteractionDto.InteractionType.values()) {
+            defaultCounter.put(type, 0);
+        }
+        return defaultCounter;
+    }
+
 
     /**
      * 批量获取多个帖子的互动计数器。
@@ -389,18 +466,38 @@ public class PostCacheServiceImpl implements PostCacheService {
         if (postIds == null || postIds.isEmpty()) {
             return new HashMap<>();
         }
-
         Map<Long, Map<PostInteractionDto.InteractionType, Integer>> counters = new HashMap<>();
         List<Long> absentInLocalCacheIds = new ArrayList<>();
 
-        // 尝试从本地缓存批量获取
+        loadFromLocalCache(postIds, counters, absentInLocalCacheIds);
+
+        if (absentInLocalCacheIds.isEmpty()) {
+            return counters;
+        }
+
+        try {
+            Map<Long, Map<PostInteractionDto.InteractionType, Integer>> noneLocalCache =
+                    postInteractionCounterBatchFromRedis(absentInLocalCacheIds);
+            counters.putAll(noneLocalCache);
+            backfillLocalCache(noneLocalCache);
+        } catch (Exception e) {
+            log.error("批量获取计数器失败，postIds: {}", absentInLocalCacheIds, e);
+            fillDefaultCounters(absentInLocalCacheIds, counters);
+        }
+        return counters;
+    }
+
+    private void loadFromLocalCache(List<Long> postIds,
+                                    Map<Long, Map<PostInteractionDto.InteractionType, Integer>> counters,
+                                    List<Long> absentInLocalCacheIds) {
         for (Long postId : postIds) {
             String counterKey = CacheKeyPrefix.POST_INTERACTION_COUNTER_PREFIX + postId;
             Object counterObject = JdHotKeyStore.getValue(counterKey);
             if (counterObject instanceof Map<?, ?> map) {
-                Map<PostInteractionDto.InteractionType, Integer> counter = new HashMap<>();
-                map.forEach((key, value) -> {
-                    if (key instanceof PostInteractionDto.InteractionType type && value instanceof Integer count) {
+                Map<PostInteractionDto.InteractionType, Integer> counter =
+                        new EnumMap<>(PostInteractionDto.InteractionType.class);
+                map.forEach((k, v) -> {
+                    if (k instanceof PostInteractionDto.InteractionType type && v instanceof Integer count) {
                         counter.put(type, count);
                     }
                 });
@@ -409,37 +506,23 @@ public class PostCacheServiceImpl implements PostCacheService {
                 absentInLocalCacheIds.add(postId);
             }
         }
-
-        // 如果本地缓存全部命中，则直接返回
-        if (absentInLocalCacheIds.isEmpty()) {
-            return counters;
-        }
-
-        try {
-            Map<Long, Map<PostInteractionDto.InteractionType, Integer>> noneLocalCache = postInteractionCounterBatchFromRedis(absentInLocalCacheIds);
-            counters.putAll(noneLocalCache);
-
-            // 回填到本地缓存
-            for (Map.Entry<Long, Map<PostInteractionDto.InteractionType, Integer>> entry : noneLocalCache.entrySet()) {
-                Long postId = entry.getKey();
-                Map<PostInteractionDto.InteractionType, Integer> counter = entry.getValue();
-                String counterKey = CacheKeyPrefix.POST_INTERACTION_COUNTER_PREFIX + postId;
-                JdHotKeyStore.smartSet(counterKey, counter);
-            }
-        } catch (Exception e) {
-            log.error("批量获取计数器失败，postIds: {}", absentInLocalCacheIds, e);
-            // 为失败的帖子设置默认计数器
-            for (Long postId : absentInLocalCacheIds) {
-                Map<PostInteractionDto.InteractionType, Integer> defaultCounter = new HashMap<>();
-                for (PostInteractionDto.InteractionType type : PostInteractionDto.InteractionType.values()) {
-                    defaultCounter.put(type, 0);
-                }
-                counters.put(postId, defaultCounter);
-            }
-        }
-
-        return counters;
     }
+
+    private void backfillLocalCache(Map<Long, Map<PostInteractionDto.InteractionType, Integer>> noneLocalCache) {
+        for (Map.Entry<Long, Map<PostInteractionDto.InteractionType, Integer>> entry : noneLocalCache.entrySet()) {
+            Long postId = entry.getKey();
+            String counterKey = CacheKeyPrefix.POST_INTERACTION_COUNTER_PREFIX + postId;
+            JdHotKeyStore.smartSet(counterKey, entry.getValue());
+        }
+    }
+
+    private void fillDefaultCounters(List<Long> postIds,
+                                     Map<Long, Map<PostInteractionDto.InteractionType, Integer>> counters) {
+        for (Long postId : postIds) {
+            counters.put(postId, emptyCounter());
+        }
+    }
+
 
     /**
      * 加入已点赞集合
@@ -447,7 +530,7 @@ public class PostCacheServiceImpl implements PostCacheService {
     @Override
     public void addLike(Long memberId, Long postId, Long timestamp) {
         String key = CacheKeyPrefix.POST_LIKE_PREFIX + memberId;
-        if (!redisService.hasKey(key)) {
+        if (Boolean.FALSE.equals(redisService.hasKey(key))) {
             databaseService.initLikedPost(memberId);
         }
         redisService.zSetAdd(key, postId, timestamp);
@@ -455,7 +538,7 @@ public class PostCacheServiceImpl implements PostCacheService {
 
 
     /**
-     * Post交互计数器 - 修正：改进热门用户判断和缓存策略
+     * Post交互计数器
      */
     @Override
     public void createInteractionCounter(Long memberId, Long postId) {
@@ -469,19 +552,23 @@ public class PostCacheServiceImpl implements PostCacheService {
         try {
             redisService.hSetAll(key, counterMap);
 
-            // 修正：增加异常处理，避免热门用户服务不可用时影响核心功能
-            try {
-                if (followCacheService != null && followCacheService.isHotMember(memberId)) {
-                    JdHotKeyStore.forceSet(key, counterMap);
-                    log.debug("为热门用户 {} 的帖子 {} 创建本地缓存计数器", memberId, postId);
-                }
-            } catch (Exception e) {
-                log.warn("判断热门用户状态失败，memberId: {}, postId: {}", memberId, postId, e);
-                // 继续执行，不影响主流程
-            }
+            // 增加异常处理，避免热门用户服务不可用时影响核心功能
+            doUpdate(memberId, postId, key, counterMap);
         } catch (Exception e) {
             log.error("创建帖子交互计数器失败，postId: {}", postId, e);
             throw e;
+        }
+    }
+
+    private void doUpdate(Long memberId, Long postId, String key, Map<String, Long> counterMap) {
+        try {
+            if (followCacheService != null && followCacheService.isHotMember(memberId)) {
+                JdHotKeyStore.forceSet(key, counterMap);
+                log.debug("为热门用户 {} 的帖子 {} 创建本地缓存计数器", memberId, postId);
+            }
+        } catch (Exception e) {
+            log.warn("判断热门用户状态失败，memberId: {}, postId: {}", memberId, postId, e);
+            // 继续执行，不影响主流程
         }
     }
 
@@ -495,7 +582,7 @@ public class PostCacheServiceImpl implements PostCacheService {
             return Collections.emptyMap();
         }
         // 布隆过滤器快速查询
-        Map<Long, Boolean> likeStatuses = new HashMap<>(postIds.size());
+        Map<Long, Boolean> likeStatuses = HashMap.newHashMap(postIds.size());
         List<Long> mayLikedIds = new ArrayList<>(postIds.size());
         for (Long postId : postIds) {
             if (!likeFilter.mightContain(memberId, postId)) {
@@ -506,7 +593,7 @@ public class PostCacheServiceImpl implements PostCacheService {
         }
         // redis中不存在用户的点赞post zset，从数据库回源
         String key = CacheKeyPrefix.POST_LIKE_PREFIX + memberId;
-        if (!redisService.hasKey(key)) {
+        if (Boolean.FALSE.equals(redisService.hasKey(key))) {
             databaseService.initLikedPost(memberId);
         }
         // pipeline判断目标post是否在用户点赞post set
@@ -522,13 +609,11 @@ public class PostCacheServiceImpl implements PostCacheService {
         for (int i = 0; i < mayLikedIds.size(); i++) {
             Long postId = mayLikedIds.get(i);
             Object likeStatusObj = likeStatusesObject.get(i);
-            if (likeStatusObj instanceof Double) {
-                likeStatuses.put(postId, true);
-            } else {
-                likeStatuses.put(postId, false);
-            }
+            likeStatuses.put(postId, likeStatusObj instanceof Double);
         }
         return likeStatuses;
     }
 
+    private record PartitionResult(List<Long> existIds, List<Long> absentIds) {
+    }
 }

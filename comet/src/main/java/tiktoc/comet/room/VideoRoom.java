@@ -40,11 +40,8 @@ public class VideoRoom extends Room<BroadcastVideoRoomPayload> {
             }
 
             for (MessageChannel channel : channels.values()) {
-                if (!(channel instanceof RoomMessageChannel roomMessageChannel)) {
+                if (!(channel instanceof RoomMessageChannel roomMessageChannel) || !roomMessageChannel.isActive()) {
                     log.warn("Channel {} is not a RoomMessageChannel, skipping", channel);
-                    continue;
-                }
-                if (!roomMessageChannel.isActive()) {
                     continue;
                 }
                 for (int i = 0; i < payloads.size(); i += 1) {

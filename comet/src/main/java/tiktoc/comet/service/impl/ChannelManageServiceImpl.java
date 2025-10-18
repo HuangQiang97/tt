@@ -539,51 +539,55 @@ public class ChannelManageServiceImpl implements DisposableBean, ChannelManageSe
             log.debug("updateWatchAt called with null channel or frame");
             return;
         }
+        // 异步执行
+        dispatch(() -> updateWatchAtInternal(channel, frame));
+    }
 
-        dispatch(() -> {
-            try {
-                int watchAt;
-                try {
-                    ByteBuf payload = frame.content();
-                    if (payload == null || payload.readableBytes() < 4) {
-                        log.debug("Ping frame insufficient bytes for watchAt");
-                        return;
-                    }
-                    watchAt = payload.readInt();
+    private void updateWatchAtInternal(Channel channel, PingWebSocketFrame frame) {
+        Integer watchAt = extractWatchAt(frame);
+        if (watchAt == null) {
+            return;
+        }
 
-                    if (watchAt < 0) {
-                        log.warn("Invalid watchAt value: {}", watchAt);
-                        return;
-                    }
-                } catch (Exception e) {
-                    log.warn("Parse watchAt failed", e);
-                    return;
-                }
+        String memberId = getMemberId(channel);
+        String platformKey = getPlatformKey(channel);
+        if (!StringUtils.hasText(platformKey)) {
+            log.debug("Empty platformKey, skipping watchAt update");
+            return;
+        }
 
-                String memberId = getMemberId(channel);
-                String platformKey = getPlatformKey(channel);
-
-                if (!StringUtils.hasText(platformKey)) {
-                    log.debug("Empty platformKey, skipping watchAt update");
-                    return;
-                }
-
-                // 更新内存中的观看时间
-                MessageChannel ch = cometService.hashVideoBucket(platformKey).channel(platformKey);
-                if (ch instanceof RoomMessageChannel videoChannel) {
-                    videoChannel.updateWatchTime(watchAt);
-                    log.debug("Updated in-memory watchAt for platform {} to {}s", platformKey, watchAt);
-                }
-
-                // 更新缓存中的观看时间
-                if (StringUtils.hasText(memberId)) {
-                    channelCacheService.setWatchAt(memberId, platformKey, watchAt);
-                }
-
-            } catch (Exception e) {
-                log.error("Error updating watchAt", e);
+        try {
+            MessageChannel ch = cometService.hashVideoBucket(platformKey).channel(platformKey);
+            if (ch instanceof RoomMessageChannel videoChannel) {
+                videoChannel.updateWatchTime(watchAt);
+                log.debug("Updated in-memory watchAt for platform {} to {}s", platformKey, watchAt);
             }
-        });
+            if (StringUtils.hasText(memberId)) {
+                channelCacheService.setWatchAt(memberId, platformKey, watchAt);
+            }
+        } catch (Exception e) {
+            log.error("Error updating watchAt", e);
+        }
+    }
+
+    // 解析并验证 watchAt
+    private Integer extractWatchAt(PingWebSocketFrame frame) {
+        try {
+            ByteBuf payload = frame.content();
+            if (payload == null || payload.readableBytes() < 4) {
+                log.debug("Ping frame insufficient bytes for watchAt");
+                return null;
+            }
+            int watchAt = payload.readInt();
+            if (watchAt < 0) {
+                log.warn("Invalid watchAt value: {}", watchAt);
+                return null;
+            }
+            return watchAt;
+        } catch (Exception e) {
+            log.warn("Parse watchAt failed", e);
+            return null;
+        }
     }
 
     /**

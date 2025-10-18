@@ -38,7 +38,7 @@ public class PipelineOrchestrator {
     private final ChunkStatusManager chunkStatusManager;
 
     @Value("${context.timeout.process-millisecond}")
-    private long PROCESS_TIMEOUT = 10L * 60 * 1000;
+    private long processTimeout = 10L * 60 * 1000;
 
     @Autowired
     public PipelineOrchestrator(PreparePipeline preparePipeline,
@@ -100,7 +100,7 @@ public class PipelineOrchestrator {
         updateStatusPipelineDependencies.addAll(videoPipelineWorker.get(1).values().stream().toList());
         updateStatusPipelineDependencies.add(metadataPipelineWorker.get(1).get(WorkerEndpointName.EXTRACT_METADATA));
         updateStatusPipelineDependencies.add(audioPipelineWorker.get(1).get(WorkerEndpointName.UPLOAD_SUBTITLE));
-        List<Map<WorkerEndpointName, Object>> updateStatusPipelineWorker = updateStatusPipeline.buildPipeline(chunkProcessContext, updateStatusPipelineDependencies);
+        updateStatusPipeline.buildPipeline(chunkProcessContext, updateStatusPipelineDependencies);
 
         log.info("Build DAG for {}-{}, cost time={}", task.getVideoId(), task.getChunkId(), System.currentTimeMillis() - startTime);
         // DAG入口
@@ -112,7 +112,7 @@ public class PipelineOrchestrator {
         WorkerWrapper<?, ?> enterWorker = buildDAG(task);
         long startTime = System.currentTimeMillis();
         // 开始流水线执行
-        Async.beginWorkAsync(PROCESS_TIMEOUT, new IGroupCallback() {
+        Async.beginWorkAsync(processTimeout, new IGroupCallback() {
             @Override
             public void success(List<WorkerWrapper> workerWrappers) {
                 long endTime = System.currentTimeMillis();

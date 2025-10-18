@@ -72,31 +72,39 @@ public class HotkeyConfig {
             int warmedCount = 0;
 
             for (Long memberId : hotMembers) {
-                try {
-                    // 从Redis/DB中获取热门用户发件箱数据
-                    List<PostPublish> outbox = cacheService.outboxPostFromRedis(memberId);
-                    if (outbox == null || outbox.isEmpty()) {
-                        log.warn("No outbox posts found for member: {}", memberId);
-                        continue;
-                    }
-                    // 预热发件箱
-                    String outboxKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_PREFIX + memberId;
-                    JdHotKeyStore.forceSet(outboxKey, outbox);
-                    // 预热post文本内容
-                    outbox.forEach(post -> {
-                        String postKey = CacheKeyPrefix.POST_CONTENT_PREFIX + post.getId();
-                        JdHotKeyStore.forceSet(postKey, post);
-                    });
-
-                    warmedCount++;
-                } catch (Exception e) {
-                    log.warn("Failed to warm up cache for member: {}", memberId, e);
+                if (doWarmUp(memberId)) {
+                    continue;
                 }
+                warmedCount++;
             }
 
             log.info("Cache warm-up completed. Warmed {} hot members", warmedCount);
         } catch (Exception e) {
             log.error("Cache warm-up failed", e);
         }
+    }
+
+    private boolean doWarmUp(Long memberId) {
+        try {
+            // 从Redis/DB中获取热门用户发件箱数据
+            List<PostPublish> outbox = cacheService.outboxPostFromRedis(memberId);
+            if (outbox == null || outbox.isEmpty()) {
+                log.warn("No outbox posts found for member: {}", memberId);
+                return true;
+            }
+            // 预热发件箱
+            String outboxKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_PREFIX + memberId;
+            JdHotKeyStore.forceSet(outboxKey, outbox);
+            // 预热post文本内容
+            outbox.forEach(post -> {
+                String postKey = CacheKeyPrefix.POST_CONTENT_PREFIX + post.getId();
+                JdHotKeyStore.forceSet(postKey, post);
+            });
+
+
+        } catch (Exception e) {
+            log.warn("Failed to warm up cache for member: {}", memberId, e);
+        }
+        return false;
     }
 }

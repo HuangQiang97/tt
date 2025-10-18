@@ -15,7 +15,7 @@ import tiktoc.task.worker.finish.UploadVideoWorker;
 import tiktoc.task.worker.video.*;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -63,8 +63,8 @@ public class VideoPipeline extends AbstractPipeline {
     public List<Map<WorkerEndpointName, Object>> buildPipeline(ProcessContext parentContext,
                                                                List<Object> dependencies) {
         List<Map<WorkerEndpointName, Object>> wrappers = new ArrayList<>(2);
-        wrappers.add(new HashMap<>());
-        wrappers.add(new HashMap<>());
+        wrappers.add(new EnumMap<>(WorkerEndpointName.class));
+        wrappers.add(new EnumMap<>(WorkerEndpointName.class));
         String videoId = parentContext.getParameter(ProcessParamConstant.VIDEO_ID);
         String chunkId = parentContext.getParameter(ProcessParamConstant.CHUNK_ID);
 

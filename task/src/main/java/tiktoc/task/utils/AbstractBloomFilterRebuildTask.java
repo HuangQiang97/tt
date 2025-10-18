@@ -30,7 +30,7 @@ public abstract class AbstractBloomFilterRebuildTask<T> {
     private final Map<Long, RedissonBloomFilterAdapter> filter;
 
     @Value("${tasks.rebuild-bloom-filter.batch-size}")
-    private int BATCH_SIZE = 1000;
+    private int batchSize = 1000;
 
 
     protected AbstractBloomFilterRebuildTask(RedissonClient redissonClient, RedisService redisService, FilterEventUpdateProvider filterEventProvider) {
@@ -97,11 +97,11 @@ public abstract class AbstractBloomFilterRebuildTask<T> {
 
         while (true) {
             // 分页查询
-            List<T> data = loadData(BATCH_SIZE, batchCount);
+            List<T> dataList = loadData(batchSize, batchCount);
 
-            for (T record : data) {
-                long fromId = getFromId(record);
-                String toId = String.valueOf(getToId(record));
+            for (T t : dataList) {
+                long fromId = getFromId(t);
+                String toId = String.valueOf(getToId(t));
 
                 RedissonBloomFilterAdapter filterAdapter = filter.computeIfAbsent(fromId, key -> {
                     // 如果用户的过滤器不存在，则创建
@@ -120,8 +120,8 @@ public abstract class AbstractBloomFilterRebuildTask<T> {
                 filterAdapter.add(toId);
             }
             // 读取结束
-            if (data.size() < BATCH_SIZE) {
-                log.info("[{}] No more data found. Stopping batch processing.", getFilterType());
+            if (dataList.size() < batchSize) {
+                log.info("[{}] No more dataList found. Stopping batch processing.", getFilterType());
                 break;
             }
             batchCount++;
@@ -142,12 +142,12 @@ public abstract class AbstractBloomFilterRebuildTask<T> {
     /**
      * 获得用户关注/post点赞的发起方，如发起关注或点赞的用户ID
      */
-    protected abstract long getFromId(T record);
+    protected abstract long getFromId(T t);
 
     /**
      * 获得用户关注/post点赞的接受方，如被关注或被点赞的postId
      */
-    protected abstract long getToId(T record);
+    protected abstract long getToId(T t);
 
 
     /**

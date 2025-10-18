@@ -17,7 +17,6 @@ import tiktoc.follow.service.FollowService;
 import tiktoc.follow.service.IdempotencyService;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * 关注服务逻辑
@@ -52,8 +51,8 @@ public class FollowServiceImpl implements FollowService {
         if (followedMembersObject instanceof List<?> followedMembersRawList) {
             try {
                 return followedMembersRawList.stream()
-                        .map(item -> (Long) item)
-                        .collect(Collectors.toList());
+                        .map(Long.class::cast)
+                        .toList();
             } catch (ClassCastException e) {
                 log.error("转换列表时发现不匹配的类型: {}", e.getMessage());
             }
@@ -72,13 +71,13 @@ public class FollowServiceImpl implements FollowService {
             // 409 Conflict 重复或正在处理
             throw new ApiException(ResultCode.REPLICATE_REQUEST);
         }
-        if (followCacheService.isFollowing(fromId, toId)) {
+        if (Boolean.TRUE.equals(followCacheService.isFollowing(fromId, toId))) {
             log.warn("Member {} is already following user {}. Skipping follow operation.", fromId, toId);
             // 409 Conflict 重复或正在处理
             throw new ApiException(ResultCode.REPLICATE_FOLLOW);
         }
         // mq异步
-        FollowEvent event = new FollowEvent(fromId, toId, FollowEvent.ActionType.FOLLOW, idempotencyKey, new Date());
+        FollowEvent event = new FollowEvent(idempotencyKey, fromId, toId, FollowEvent.ActionType.FOLLOW, new Date());
         followEventProvider.send(event);
     }
 
@@ -93,13 +92,13 @@ public class FollowServiceImpl implements FollowService {
             // 409 Conflict 重复或正在处理
             throw new ApiException(ResultCode.REPLICATE_REQUEST);
         }
-        if (!followCacheService.isFollowing(fromId, toId)) {
+        if (Boolean.FALSE.equals(followCacheService.isFollowing(fromId, toId))) {
             log.warn("Member {} is not following user {}. Skipping unfollow operation.", fromId, toId);
             // 409 Conflict 重复或正在处理
             throw new ApiException(ResultCode.REPLICATE_UNFOLLOW);
         }
         // mq异步
-        FollowEvent event = new FollowEvent(fromId, toId, FollowEvent.ActionType.UNFOLLOW, idempotencyKey, new Date());
+        FollowEvent event = new FollowEvent(idempotencyKey, fromId, toId, FollowEvent.ActionType.UNFOLLOW, new Date());
         followEventProvider.send(event);
     }
 

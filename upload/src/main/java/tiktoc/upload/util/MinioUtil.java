@@ -32,7 +32,7 @@ public class MinioUtil {
 
 
     @Value("${minio.pre-sign-url-expiration}")
-    private int PRE_SIGH_URL_TIMEOUT;
+    private int preSighUrlTimeout;
 
     @Autowired
     public MinioUtil(MinioClient minioClient, MinioConfig minioConfig) {
@@ -55,7 +55,7 @@ public class MinioUtil {
                     .method(Method.PUT)
                     .bucket(minioConfig.getBucketName())
                     .object(chunkObjectName)
-                    .expiry(PRE_SIGH_URL_TIMEOUT, TimeUnit.SECONDS)
+                    .expiry(preSighUrlTimeout, TimeUnit.SECONDS)
                     .build();
             String url = minioClient.getPresignedObjectUrl(args);
             preSignedUrls.put(i, url);

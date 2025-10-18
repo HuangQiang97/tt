@@ -11,7 +11,7 @@ import tiktoc.task.domain.ProcessContext;
 import tiktoc.task.worker.metadata.ExtractMetadataWorker;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,8 +35,8 @@ public class MetadataPipeline extends AbstractPipeline {
                                                                List<Object> dependencies) {
         // 流水线入口和出口
         List<Map<WorkerEndpointName, Object>> wrappers = new ArrayList<>(2);
-        wrappers.add(new HashMap<>());
-        wrappers.add(new HashMap<>());
+        wrappers.add(new EnumMap<>(WorkerEndpointName.class));
+        wrappers.add(new EnumMap<>(WorkerEndpointName.class));
 
         String chunkId = parentContext.getParameter(ProcessParamConstant.CHUNK_ID);
         String videoId = parentContext.getParameter(ProcessParamConstant.VIDEO_ID);

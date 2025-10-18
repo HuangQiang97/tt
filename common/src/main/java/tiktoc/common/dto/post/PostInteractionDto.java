@@ -22,9 +22,6 @@ public class PostInteractionDto implements Serializable {
     // 交互的时间戳
     private long timestamp;
 
-    // 用于承载动态内容、评论内容等额外信息
-    private Object payload;
-
     public enum InteractionType {
         VIEW,
         LIKE,

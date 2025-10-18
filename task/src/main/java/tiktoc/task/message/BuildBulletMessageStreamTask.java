@@ -25,6 +25,7 @@ public class BuildBulletMessageStreamTask {
     private final MmsBulletMessageMapper messageMapper;
     private final MmsBulletMessageShowMapper messageShowMapper;
     private final ObjectMapper objectMapper;
+    private final Random random;
 
     @Autowired
     public BuildBulletMessageStreamTask(MmsBulletMessageMapper messageMapper,
@@ -33,6 +34,7 @@ public class BuildBulletMessageStreamTask {
         this.messageMapper = messageMapper;
         this.messageShowMapper = messageShowMapper;
         this.objectMapper = objectMapper;
+        this.random = new Random();
     }
 
     @PostConstruct
@@ -40,7 +42,6 @@ public class BuildBulletMessageStreamTask {
     public void buildBulletMessageStream() {
         log.info("Starting bullet message stream build task...");
 
-        // 查询所有有消息的房间ID
         MmsBulletMessageExample example = new MmsBulletMessageExample();
         MmsBulletMessageExample.Criteria criteria = example.createCriteria();
         criteria.andRoomIdIsNotNull();
@@ -93,11 +94,13 @@ public class BuildBulletMessageStreamTask {
                 List<BulletMessageVo> messageContents = entry.getValue();
 
                 // 此处应该由推荐系统完成，此处简化打乱顺序后随机32条消息
-                List<BulletMessageVo> limitedMessages = messageContents.stream()
-                        .sorted(Comparator.comparingInt(m -> new Random().nextInt()))
+                List<BulletMessageVo> shuffledMessages = new ArrayList<>(messageContents);
+                Collections.shuffle(shuffledMessages, random);
+
+                List<BulletMessageVo> limitedMessages = shuffledMessages.stream()
                         .limit(32)
                         .sorted(Comparator.comparingInt(BulletMessageVo::getMessageAt))
-                        .collect(Collectors.toList());
+                        .toList();
 
 
                 // 将消息列表转换为JSON字符串

@@ -18,7 +18,6 @@ import tiktoc.mbg.model.UmsMember;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 import static tiktoc.leaderboard.service.ConfigService.SCORE_RANGES;
 import static tiktoc.leaderboard.service.ConfigService.SEPARATOR;
@@ -32,11 +31,11 @@ public class AggregateServiceImpl implements AggregateService {
     private final DatabaseService databaseService;
     // 榜单展示top N
     @Value("${cache.top-n}")
-    private int TOP_N;
+    private int topN;
     @Value("${cache.instance}")
-    private Integer INSTANCE_COUNT;
+    private Integer instanceCount;
     @Value("${cache.scan-count}")
-    private Integer SCAN_COUNT;
+    private Integer scanCount;
 
     public AggregateServiceImpl(RedisService redisService, DatabaseService databaseService) {
         this.redisService = redisService;
@@ -93,7 +92,7 @@ public class AggregateServiceImpl implements AggregateService {
             // 从所有分片检索头部用户
             List<CompletableFuture<List<ZSetMember>>> futures = new ArrayList<>();
 
-            for (int instanceIndex = 0; instanceIndex < INSTANCE_COUNT; instanceIndex++) {
+            for (int instanceIndex = 0; instanceIndex < instanceCount; instanceIndex++) {
                 final int index = instanceIndex;
                 CompletableFuture<List<ZSetMember>> future = CompletableFuture.supplyAsync(() ->
                         getInstanceTopMembers(leaderboardKey, index));
@@ -109,8 +108,8 @@ public class AggregateServiceImpl implements AggregateService {
             // 归并排序，生成全局TopN
             List<ZSetMember> globalTopN = allTopMembers.stream()
                     .sorted((a, b) -> Double.compare(b.getScore(), a.getScore())) // 按分数降序
-                    .limit(TOP_N)
-                    .collect(Collectors.toList());
+                    .limit(topN)
+                    .toList();
 
             // 构建LeaderboardMemberVo列表
             List<LeaderboardMemberVo> topMembers = buildLeaderboardMemberVos(globalTopN);
@@ -137,11 +136,11 @@ public class AggregateServiceImpl implements AggregateService {
             for (int i = SCORE_RANGES.size() - 1; i >= 0; i -= 1) {
                 ConfigService.ScoreRange range = SCORE_RANGES.get(i);
                 String zsetKey = instanceKeyPrefix + range.suffix();
-                if (redisService.hasKey(zsetKey)) {
+                if (Boolean.TRUE.equals(redisService.hasKey(zsetKey))) {
                     // 获取该ZSET的TopN成员
-                    List<ZSetMember> members = redisService.zSetReverseRangeWithScores(zsetKey, 0, TOP_N - 1);
+                    List<ZSetMember> members = redisService.zSetReverseRangeWithScores(zsetKey, 0, topN - 1L);
                     instanceTopMembers.addAll(members);
-                    if (instanceTopMembers.size() >= TOP_N) {
+                    if (instanceTopMembers.size() >= topN) {
                         break;
                     }
                 }
@@ -150,8 +149,8 @@ public class AggregateServiceImpl implements AggregateService {
             // 对实例内的成员按分数排序并限制数量
             return instanceTopMembers.stream()
                     .sorted((a, b) -> Double.compare(b.getScore(), a.getScore()))
-                    .limit(TOP_N)
-                    .collect(Collectors.toList());
+                    .limit(topN)
+                    .toList();
 
         } catch (Exception e) {
             log.error("获取实例TopN成员失败: leaderboard={}, instance={}", leaderboardKey, instanceIndex, e);
@@ -187,8 +186,8 @@ public class AggregateServiceImpl implements AggregateService {
             // 先从缓存获取成员信息
             Object memberObj = redisService.get(memberKey);
 
-            if (memberObj instanceof MemberVo member) {
-                return new LeaderboardMemberVo(member.memberId(), member.memberName(), score, rank);
+            if (memberObj instanceof MemberVo(Long memberId, String memberName)) {
+                return new LeaderboardMemberVo(memberId, memberName, score, rank);
             }
 
             // 缓存不存在，从数据库加载
@@ -244,7 +243,7 @@ public class AggregateServiceImpl implements AggregateService {
             // 并发统计各实例各分数区间的人数
             List<CompletableFuture<Map<String, Long>>> futures = new ArrayList<>();
 
-            for (int instanceIndex = 0; instanceIndex < INSTANCE_COUNT; instanceIndex++) {
+            for (int instanceIndex = 0; instanceIndex < instanceCount; instanceIndex++) {
                 final int index = instanceIndex;
                 CompletableFuture<Map<String, Long>> future = CompletableFuture.supplyAsync(() ->
                         getInstanceQuantile(leaderboardKey, index));
@@ -343,7 +342,7 @@ public class AggregateServiceImpl implements AggregateService {
             // 通过扫描Redis中的榜单数据Key来获取活跃榜单
             Set<String> leaderboardKeys = new HashSet<>();
             String pattern = CacheKeyPrefix.LEADERBOARD_DATA_PREDIX + "*";
-            Set<String> keys = redisService.scanKey(pattern, SCAN_COUNT);
+            Set<String> keys = redisService.scanKey(pattern, scanCount);
 
             for (String key : keys) {
                 // 从key中提取榜单标识

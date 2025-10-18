@@ -28,6 +28,7 @@ public class FlushUtil {
                 channelHandlerContext.channel().writeAndFlush(byteBuf).sync();
             } catch (InterruptedException e) {
                 logger.error("flush error {}", e.getMessage());
+                throw new RuntimeException(e);
             }
         }
     }

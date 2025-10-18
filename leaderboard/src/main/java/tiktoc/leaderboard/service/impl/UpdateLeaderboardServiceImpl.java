@@ -5,7 +5,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tiktoc.common.component.TimeRingCounter;
-import tiktoc.common.service.RedisService;
 import tiktoc.leaderboard.component.RankScoreConsumer;
 import tiktoc.leaderboard.dto.RankUpdateEvent;
 import tiktoc.leaderboard.service.DatabaseService;
@@ -19,24 +18,22 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Service
 public class UpdateLeaderboardServiceImpl implements UpdateLeaderboardService {
-    private final RedisService redisService;
     private final UpdateEntityService updateEntityService;
     private final Map<String, TimeRingCounter> counterMap;
     private final DatabaseService databaseService;
     // 聚合时间环大小
     @Value("${time-ring-counter.ring-size}")
-    private int RING_SIZE;
+    private int ringSize;
     // 聚合时间环消费者线程数
     @Value("${time-ring-counter.consumer-threads}")
-    private int CONSUMER_THREADS;
+    private int consumerThreads;
 
     @Value("${cache-policy}")
-    private String CACHE_POLICY;
+    private String cachePolicy;
 
     @Autowired
-    public UpdateLeaderboardServiceImpl(RedisService redisService, UpdateEntityService updateEntityService,
+    public UpdateLeaderboardServiceImpl(UpdateEntityService updateEntityService,
                                         DatabaseService databaseService) {
-        this.redisService = redisService;
         this.updateEntityService = updateEntityService;
         this.counterMap = new ConcurrentHashMap<>();
         this.databaseService = databaseService;
@@ -54,13 +51,13 @@ public class UpdateLeaderboardServiceImpl implements UpdateLeaderboardService {
             TimeRingCounter counter = counterMap.computeIfAbsent(
                     leaderboardKey,
                     k -> new TimeRingCounter("Leaderboard-Counter-" + leaderboardKey,
-                            RING_SIZE,
-                            CONSUMER_THREADS,
+                            ringSize,
+                            consumerThreads,
                             new RankScoreConsumer(
                                     event,
                                     updateEntityService,
                                     databaseService,
-                                    CACHE_POLICY
+                                    cachePolicy
                             )));
             counter.increment(event.getEntry(), event.getScore());
         } catch (Exception e) {

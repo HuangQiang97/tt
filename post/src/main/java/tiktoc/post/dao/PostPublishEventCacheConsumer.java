@@ -23,7 +23,6 @@ import tiktoc.post.service.PostCounterService;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 /**
  * 发布帖子事件消费者，用于保存内容、更新发布者发件箱、帖子内容缓存和帖子互动计数器
@@ -87,7 +86,7 @@ public class PostPublishEventCacheConsumer {
     }
 
     /**
-     * 更新本地发件箱缓存 - 修正：避免死循环，添加重试限制
+     * 更新本地发件箱缓存
      */
     private void updateLocalOutboxCache(PostPublish dto) {
         Long memberId = dto.getMemberId();
@@ -101,10 +100,10 @@ public class PostPublishEventCacheConsumer {
                 // 最新发件箱内容
                 List<PostPublish> outbox = cacheService.outboxPostFromRedis(memberId);
 
-                // 计算本地发件箱hash - 修正：使用与发布服务一致的计算方式
+                // 计算本地发件箱hash
                 int localOutboxHash = Objects.hash(outbox.stream()
                         .map(PostPublish::getId)
-                        .collect(Collectors.toList()));
+                        .toList());
 
                 // redis发件箱hash
                 int redisOutboxHash = cacheService.outboxPostHashFromRedis(memberId);

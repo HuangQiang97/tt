@@ -67,12 +67,8 @@ public class PostViewServiceImpl implements PostViewService {
             fillView(memberId, validPostIds, postViews);
 
             // 异步增加阅读计数器，避免影响查询性能
-            try {
-                incrReadCount(memberId, validPostIds);
-            } catch (Exception e) {
-                log.warn("增加阅读计数失败，memberId: {}, postIds: {}", memberId, validPostIds, e);
-                // 阅读计数失败不影响主流程
-            }
+            incrReadCount(memberId, validPostIds);
+
 
             // 返回按时间降序排列的帖子视图列表
             return postViews.values().stream()
@@ -107,11 +103,7 @@ public class PostViewServiceImpl implements PostViewService {
             fillView(memberId, postIds, postViews);
 
             // 异步增加阅读计数器
-            try {
-                incrReadCount(memberId, postIds);
-            } catch (Exception e) {
-                log.warn("增加阅读计数失败，memberId: {}, postIds: {}", memberId, postIds, e);
-            }
+            incrReadCount(memberId, postIds);
 
             return postViews.values().stream()
                     .sorted(Comparator.comparing(PostView::getTimestamp).reversed())
@@ -140,7 +132,7 @@ public class PostViewServiceImpl implements PostViewService {
             log.error("加载帖子计数器失败，postIds: {}", postIds, e);
             // 计数器加载失败，设置默认值
             postViews.values().forEach(postView -> {
-                Map<PostInteractionDto.InteractionType, Integer> defaultCounter = new HashMap<>();
+                Map<PostInteractionDto.InteractionType, Integer> defaultCounter = new EnumMap<>(PostInteractionDto.InteractionType.class);
                 for (PostInteractionDto.InteractionType type : PostInteractionDto.InteractionType.values()) {
                     defaultCounter.put(type, 0);
                 }
@@ -169,12 +161,16 @@ public class PostViewServiceImpl implements PostViewService {
      */
     private void incrReadCount(Long memberId, List<Long> postIds) {
         // 增加阅读计数
-        for (Long postId : postIds) {
-            PostInteractionDto dto = new PostInteractionDto();
-            dto.setType(PostInteractionDto.InteractionType.VIEW);
-            dto.setMemberId(memberId);
-            dto.setPostId(postId);
-            interactionProvider.send(dto);
+        try {
+            for (Long postId : postIds) {
+                PostInteractionDto dto = new PostInteractionDto();
+                dto.setType(PostInteractionDto.InteractionType.VIEW);
+                dto.setMemberId(memberId);
+                dto.setPostId(postId);
+                interactionProvider.send(dto);
+            }
+        } catch (Exception e) {
+            log.warn("增加阅读计数失败，memberId: {}, postIds: {}", memberId, postIds, e);
         }
     }
 

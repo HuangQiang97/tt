@@ -27,7 +27,7 @@ public class SendGiftEventConsumer {
     private final SendGiftService sendGiftService;
     // 幂等键最大生命周期
     @Value("${idempotency-key.expire}")
-    private int MAX_IDEMPOTENCY_KEY_EXPIRE_TIME;
+    private int maxIdempotencyKeyExpireTime;
 
     @Autowired
     public SendGiftEventConsumer(SendGiftService sendGiftService, RedisService redisService) {
@@ -76,7 +76,7 @@ public class SendGiftEventConsumer {
         // key=time+":"+uuid
         long timeStamp = Long.parseLong(idempotencyKey.substring(0, idempotencyKey.indexOf(":")));
         // 检查幂等键是否过期，过期直接返回false，防止redis保存大量幂等键
-        if (timeStamp < System.currentTimeMillis() - MAX_IDEMPOTENCY_KEY_EXPIRE_TIME) {
+        if (timeStamp < System.currentTimeMillis() - maxIdempotencyKeyExpireTime) {
             log.warn("Idempotency key expired: {}", idempotencyKey);
             return false;
         }
@@ -92,7 +92,7 @@ public class SendGiftEventConsumer {
     private void addIdempotencyKey(Long roomId, String idempotencyKey) {
         // 每个直播保存一个消费的幂等键，避免重复消费
         String key = CacheKeyPrefix.CONSUMED_IDEMPOTENCY_KEY_PREFIX + roomId;
-        redisService.setAdd(key, idempotencyKey, MAX_IDEMPOTENCY_KEY_EXPIRE_TIME);
+        redisService.setAdd(key, idempotencyKey, maxIdempotencyKeyExpireTime);
     }
 
 

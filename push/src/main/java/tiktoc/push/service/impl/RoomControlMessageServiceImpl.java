@@ -37,16 +37,14 @@ public class RoomControlMessageServiceImpl implements RoomControlMessageService 
     private final AtomicInteger pushRoomCtlIndex;
     // 队列数
     private final int chanSize;
-
-    @Value("${push.broadcast.max-retry:128}")
-    private int MAX_RETRY = 128;
     // 队列消费者，一个队列绑定一个消费者
     private final List<ChannelProcessor<RoomCtlReq>> processors;
     // 监控指标
     private final AtomicLong droppedMessageCount = new AtomicLong(0);
     private final AtomicLong processedMessageCount = new AtomicLong(0);
-
-    @DubboReference(check = false)
+    @Value("${push.broadcast.max-retry:128}")
+    private int maxRetry = 128;
+    @DubboReference(protocol = "dubbo", check = false)
     private RouterCometService routerCometService;
 
     @Autowired
@@ -59,7 +57,7 @@ public class RoomControlMessageServiceImpl implements RoomControlMessageService 
         // 消费者行为
         Consumer<RoomCtlReq> roomCtlChanConsumer = roomCtl -> {
             try {
-                // 修正：使用 RpcContext.getContext() 并在调用前设置
+                // 使用 RpcContext.getContext() 并在调用前设置
                 RpcContext.getContext().setAttachment(DubboRouterKey.TARGET_SERVER_ID_KEY, roomCtl.getServerId());
                 routerCometService.roomOps(roomCtl);
                 processedMessageCount.incrementAndGet();
@@ -94,7 +92,7 @@ public class RoomControlMessageServiceImpl implements RoomControlMessageService 
         int startIndex = (pushRoomCtlIndex.incrementAndGet() & Integer.MAX_VALUE) % chanSize;
         int retryCount = 0;
 
-        while (retryCount < MAX_RETRY) {
+        while (retryCount < maxRetry) {
             int index = (startIndex + retryCount) % chanSize;
             try {
                 if (roomCtlChan.get(index).offer(payload, 10, TimeUnit.MILLISECONDS)) {
@@ -102,7 +100,7 @@ public class RoomControlMessageServiceImpl implements RoomControlMessageService 
                 }
                 retryCount++;
                 if (retryCount % 100 == 0) {
-                    log.warn("Room control queue {} is full, retry count: {}/{}", index, retryCount, MAX_RETRY);
+                    log.warn("Room control queue {} is full, retry count: {}/{}", index, retryCount, maxRetry);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -112,7 +110,7 @@ public class RoomControlMessageServiceImpl implements RoomControlMessageService 
         }
 
         long dropped = droppedMessageCount.incrementAndGet();
-        log.error("Failed to enqueue room control message after {} retries, total dropped: {}", MAX_RETRY, dropped);
+        log.error("Failed to enqueue room control message after {} retries, total dropped: {}", maxRetry, dropped);
     }
 
     @Override

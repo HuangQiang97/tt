@@ -30,7 +30,7 @@ public class PostFeedServiceImpl implements PostFeedService {
     private final PostCounterService postCounterService;
     private final PostCacheService postCacheService;
     @Value("${feed.page-size}")
-    private int PAGE_SIZE;
+    private int pageSize;
     @DubboReference(
             interfaceClass = FollowCacheService.class,
             version = "1.0.0",
@@ -62,26 +62,26 @@ public class PostFeedServiceImpl implements PostFeedService {
             updateReadSnapshot(viewer);
         }
 
-        // 修正：排除等于lastTimestamp的帖子，避免重复
+        // 排除等于lastTimestamp的帖子，避免重复
         long maxTimestamp = lastTimestamp == Long.MAX_VALUE ? Long.MAX_VALUE : lastTimestamp - 1;
 
         // 从收件箱获取非大V推送的帖子ID，推模式
         List<PostPublish> postPublishes = postCacheService.inboxPost(viewer, maxTimestamp);
 
-        // 修正：缓存关注的热门用户列表，避免重复查询和过滤
+        // 缓存关注的热门用户列表，避免重复查询和过滤
         Set<Long> followingSet = followCacheService.followingSet(viewer);
         List<Long> hotFollowingIds = followingSet.stream()
                 .filter(followCacheService::isHotMember)
-                .limit(50) // 修正：限制热门用户数量，避免性能问题
+                .limit(50) // 限制热门用户数量，避免性能问题
                 .toList();
 
         // 从所有关注的热门用户的发件箱中拉取帖子ID，拉模式
-        // 修正：限制每个热门用户拉取的帖子数量
+        // 限制每个热门用户拉取的帖子数量
         if (!hotFollowingIds.isEmpty()) {
             postPublishes.addAll(postCacheService.outboxPostBatch(hotFollowingIds, maxTimestamp));
         }
 
-        // 修正：添加去重逻辑 - 使用Set根据postId去重
+        // 添加去重逻辑
         Map<Long, PostPublish> uniquePosts = new LinkedHashMap<>();
         for (PostPublish post : postPublishes) {
             // 只保留时间戳更大的版本（更新的帖子）
@@ -91,14 +91,13 @@ public class PostFeedServiceImpl implements PostFeedService {
             }
         }
 
-        // 修正：改进排序逻辑 - 使用Stream排序，更高效
         List<PostPublish> sortedPosts = uniquePosts.values().stream()
                 .sorted((a, b) -> Long.compare(b.getCreateTime().getTime(), a.getCreateTime().getTime()))
-                .limit(PAGE_SIZE) // 修正：在排序后立即限制数量
+                .limit(pageSize)
                 .toList();
 
         // 取top PAGE_SIZE个帖子
-        Map<Long, PostView> postViewMap = new HashMap<>(sortedPosts.size());
+        Map<Long, PostView> postViewMap = HashMap.newHashMap(sortedPosts.size());
         long nextLastTimestamp = -1L;
 
         for (PostPublish entry : sortedPosts) {
@@ -139,7 +138,7 @@ public class PostFeedServiceImpl implements PostFeedService {
      */
     @Override
     public Integer unreadCount(Long viewer) {
-        // 修正：缓存关注列表，避免重复查询
+        // 缓存关注列表，避免重复查询
         Set<Long> followingSet = followCacheService.followingSet(viewer);
         if (followingSet.isEmpty()) {
             return 0;

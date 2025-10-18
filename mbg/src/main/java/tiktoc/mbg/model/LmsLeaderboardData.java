@@ -6,25 +6,19 @@ import java.io.Serializable;
 import java.util.Date;
 
 public class LmsLeaderboardData implements Serializable {
+    private static final long serialVersionUID = 1L;
     @Schema(title = "榜单业务唯一标识，leaderboard_config.rank_id")
     private String rankId;
-
     @Schema(title = "子榜单唯一键, 由维度和时间拼接而成")
     private String subRankKey;
-
     @Schema(title = "上榜实体ID")
     private Long entityId;
-
     @Schema(title = "当前总积分")
     private Double score;
-
     @Schema(title = "排名快照")
     private Integer rank;
-
     @Schema(title = "更新时间")
     private Date updateTime;
-
-    private static final long serialVersionUID = 1L;
 
     public String getRankId() {
         return rankId;

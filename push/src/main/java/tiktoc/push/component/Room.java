@@ -24,35 +24,10 @@ import java.util.function.Function;
  */
 @Slf4j
 public abstract class Room<R, P, B> implements AutoCloseable {
-    private final RoomConfig roomConfig;
-    // 用于将BatchMsg推送到comet
-    private final PushService pushService;
-    private final String roomId;
-    // 存储到来的消息，等待批量处理
-    private final ArrayBlockingQueue<R> messageChan;
-
-    // 取消room批处理超时计时器，用于在sigTime内达到roomBatch数量时，取消定时发送任务
-    private final AtomicReference<ScheduledFuture<?>> cancelMsgSigTimer = new AtomicReference<>(null);
-    // 取消room空闲超时计时器，用于有消息到来时，取消room超时关闭任务
-    private final AtomicReference<ScheduledFuture<?>> cancelRoomIdleTimer = new AtomicReference<>(null);
     // 共享的调度器执行器，用于定时任务
     private static final ScheduledExecutorService SHARED_SCHEDULER =
             Executors.newScheduledThreadPool(Runtime.getRuntime().availableProcessors(),
                     r -> Thread.ofVirtual().name("room-scheduler-" + System.currentTimeMillis()).unstarted(r));
-
-    // req to payload
-    Function<R, P> payloadConstructor;
-    // roomId,payload to batch payload
-    BiFunction<String, List<P>, B> batchPayloadConstructor;
-    // sigTime内收到消息数
-    private volatile int msgCount = 0;
-    // 批量缓存消息
-    private volatile List<P> msgBuffer;
-    // 消息处理器：处理chan中的消息，将消息写入buffer中，然后批量推送到pushJob中
-    private ChannelProcessor<R> messageProcessor;
-
-    private volatile boolean processingStarted = false;
-    private final Object processingLock = new Object();
 
     static {
         // 添加JVM关闭钩子来清理共享资源
@@ -68,6 +43,29 @@ public abstract class Room<R, P, B> implements AutoCloseable {
             }
         }));
     }
+
+    private final RoomConfig roomConfig;
+    // 用于将BatchMsg推送到comet
+    private final PushService pushService;
+    private final String roomId;
+    // 存储到来的消息，等待批量处理
+    private final ArrayBlockingQueue<R> messageChan;
+    // 取消room批处理超时计时器，用于在sigTime内达到roomBatch数量时，取消定时发送任务
+    private final AtomicReference<ScheduledFuture<?>> cancelMsgSigTimer = new AtomicReference<>(null);
+    // 取消room空闲超时计时器，用于有消息到来时，取消room超时关闭任务
+    private final AtomicReference<ScheduledFuture<?>> cancelRoomIdleTimer = new AtomicReference<>(null);
+    private final Object processingLock = new Object();
+    // req to payload
+    Function<R, P> payloadConstructor;
+    // roomId,payload to batch payload
+    BiFunction<String, List<P>, B> batchPayloadConstructor;
+    // sigTime内收到消息数
+    private volatile int msgCount = 0;
+    // 批量缓存消息
+    private ConcurrentLinkedDeque<P> msgBuffer;
+    // 消息处理器：处理chan中的消息，将消息写入buffer中，然后批量推送到pushJob中
+    private ChannelProcessor<R> messageProcessor;
+    private volatile boolean processingStarted = false;
 
     protected Room(String roomId, RoomConfig roomConfig, PushService pushService,
                    Function<R, P> payloadConstructor,
@@ -100,7 +98,7 @@ public abstract class Room<R, P, B> implements AutoCloseable {
 
             log.info("Room [{}]: Starting processing... BatchSize={}, SigTime={}, IdleTime={}",
                     roomId, roomConfig.roomBatch, roomConfig.roomSignal, roomConfig.roomIdle);
-            this.msgBuffer = new ArrayList<>(roomConfig.roomBatch);
+            this.msgBuffer = new ConcurrentLinkedDeque<>();
             // 当前批次已处理信息
             this.msgCount = 0;
             // 消息消费者
@@ -182,7 +180,7 @@ public abstract class Room<R, P, B> implements AutoCloseable {
                 // req->payload
                 P payload = payloadConstructor.apply(req);
                 if (payload != null) {
-                    msgBuffer.add(payload);
+                    msgBuffer.offer(payload);
                     msgCount++;
 
                     if (msgCount == 1) {

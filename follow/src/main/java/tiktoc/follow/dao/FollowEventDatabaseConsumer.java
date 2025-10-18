@@ -127,12 +127,7 @@ public class FollowEventDatabaseConsumer {
             log.warn("User cannot follow themselves: fromId={}, toId={}", event.getFromId(), event.getToId());
             return false;
         }
-
-        if (event.getActionType() == null) {
-            return false;
-        }
-
-        return true;
+        return event.getActionType() != null;
     }
 
     /**

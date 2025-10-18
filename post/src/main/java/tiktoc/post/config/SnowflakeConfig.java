@@ -14,12 +14,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class SnowflakeConfig {
     @Value("${snowflake.zk-addr}")
-    String ZK_ADDRESS;
+    String zkAddress;
     @Value("${snowflake.service-port}")
-    int SERVICE_PORT;
+    int servicePort;
 
     @Bean
     public IDGen snowflake() {
-        return new SnowflakeIDGenImpl(ZK_ADDRESS, SERVICE_PORT);
+        return new SnowflakeIDGenImpl(zkAddress, servicePort);
     }
 }

@@ -31,12 +31,12 @@ public class ChunkStatusManager {
     private static final RedisScript<Long> RELEASE_LOCK_SCRIPT = new DefaultRedisScript<>(
             "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
             Long.class);
-    @Value("${context.timeout.update-chunk-state-lock}")
-    private int LOCK_TIMEOUT_SECOND = 10;
-    private final Duration LOCK_TIMEOUT = Duration.ofSeconds(LOCK_TIMEOUT_SECOND);
     private final RedisService redisService;
     private final VideoChunkUpdateStatusProvider mqUpdateStatusProvider;
     private final MeterRegistry meterRegistry;
+    @Value("${context.timeout.update-chunk-state-lock}")
+    private int lockTimeoutSecond = 10;
+    private final Duration lockTimeout = Duration.ofSeconds(lockTimeoutSecond);
 
     @Autowired
     public ChunkStatusManager(RedisService redisService, VideoChunkUpdateStatusProvider mqUpdateStatusProvider, MeterRegistry meterRegistry) {
@@ -57,7 +57,7 @@ public class ChunkStatusManager {
 
         boolean updateResult = false;
         try {
-            Boolean lockAcquired = redisService.setIfAbsent(lockKey, lockValue, LOCK_TIMEOUT);
+            Boolean lockAcquired = redisService.setIfAbsent(lockKey, lockValue, lockTimeout);
             if (Boolean.TRUE.equals(lockAcquired)) {
                 int currentStatus = (int) Objects
                         .requireNonNull(redisService.hGet(objectKey, chunkId));
@@ -74,7 +74,7 @@ public class ChunkStatusManager {
             mqUpdateStatusProvider.send(new ChunkStatusUpdate(chunkId, nextStage));
             String videoProcessTimeKey = CacheKeyPrefix.VIDEO_PROCESS_TIME_PREFIX + videoId;
             // 开始视频处理计时
-            if (nextStatus == VideoProcessStage.CHUNK_PROCESSING.code && !redisService.hasKey(videoProcessTimeKey)) {
+            if (nextStatus == VideoProcessStage.CHUNK_PROCESSING.code && Boolean.FALSE.equals(redisService.hasKey(videoProcessTimeKey))) {
                 redisService.set(videoProcessTimeKey, System.currentTimeMillis() / 1000);
             }
         }

@@ -105,29 +105,29 @@ public class CometDiscoveryServiceImpl implements CometDiscoveryService {
      * @author huangqiang
      */
     private static final class WeightedConsistentHashSelector {
+        // 一个真实节点对应虚拟节点数
+        private static final int VIRTUAL_NODE = 160;
         // 哈希环
         private final TreeMap<Long, CometInstance> virtualInvokers;
         // 哈希选择器唯一性标识
         private final int identityHashCode;
         private final MessageDigest md;
-        // 一个真实节点对应虚拟节点数
-        private final int virtualNode = 160;
 
         WeightedConsistentHashSelector(List<CometInstance> instances, int identityHashCode) throws NoSuchAlgorithmException {
             this.virtualInvokers = new TreeMap<>();
             this.identityHashCode = identityHashCode;
             this.md = MessageDigest.getInstance("SHA-256");
             // 虚拟节点总数
-            int virtualNodeSum = virtualNode * instances.size();
+            int virtualNodeSum = VIRTUAL_NODE * instances.size();
             // 物理节点权重和
             int weightSum = instances.stream().mapToInt(CometInstance::getWeight).sum();
 
             for (CometInstance instance : instances) {
                 String address = instance.getHost() + ":" + instance.getNettyPort();
                 // 当前物理节点对应虚拟节点数
-                int virtualNode = instance.getWeight() * virtualNodeSum / weightSum;
+                int nodeSize = instance.getWeight() * virtualNodeSum / weightSum;
                 // 将对应全部虚拟节点加入hash环
-                for (int i = 0; i < virtualNode / 4; i++) {
+                for (int i = 0; i < nodeSize / 4; i++) {
                     byte[] digest = md.digest(address.getBytes(StandardCharsets.UTF_8));
                     for (int h = 0; h < 4; h++) {
                         long hashValue = hash(digest, h);

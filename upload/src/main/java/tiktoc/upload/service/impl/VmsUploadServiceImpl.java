@@ -34,19 +34,19 @@ import java.util.*;
 public class VmsUploadServiceImpl implements VmsUploadService {
 
     private final VmsVideoMapper vmsVideoMapper;
-    private final VmsVideoChunkMapper VmsVideoChunkMapper;
+    private final VmsVideoChunkMapper vmsVideoChunkMapper;
     private final VmsVideoResolutionMapper vmsVideoResolutionMapper;
     private final MinioUtil minioUtil;
     private final ChunkStatusManager chunkStatusManager;
     private final UploadTokenUtil jwtUtils;
 
     @Autowired
-    public VmsUploadServiceImpl(MinioUtil minioUtil, VmsVideoMapper vmsVideoMapper, VmsVideoChunkMapper VmsVideoChunkMapper,
+    public VmsUploadServiceImpl(MinioUtil minioUtil, VmsVideoMapper vmsVideoMapper, VmsVideoChunkMapper vmsVideoChunkMapper,
                                 VmsVideoResolutionMapper vmsVideoResolutionMapper, ChunkStatusManager chunkStatusManager,
                                 UploadTokenUtil jwtUtils) {
         this.minioUtil = minioUtil;
         this.vmsVideoMapper = vmsVideoMapper;
-        this.VmsVideoChunkMapper = VmsVideoChunkMapper;
+        this.vmsVideoChunkMapper = vmsVideoChunkMapper;
         this.vmsVideoResolutionMapper = vmsVideoResolutionMapper;
         this.chunkStatusManager = chunkStatusManager;
         this.jwtUtils = jwtUtils;
@@ -107,7 +107,7 @@ public class VmsUploadServiceImpl implements VmsUploadService {
             meta.setUrl(urls.get(chunk));
             meta.setStatus(VideoProcessStage.CHUNK_INIT.code);
             meta.setChunkNo(chunk);
-            VmsVideoChunkMapper.insert(meta);
+            vmsVideoChunkMapper.insert(meta);
             metaList.add(meta);
         }
         // 全部分片初始化为CHUNK_UPLOADING
@@ -128,7 +128,7 @@ public class VmsUploadServiceImpl implements VmsUploadService {
         VmsVideoChunk videoMeta = new VmsVideoChunk();
         videoMeta.setId(id);
         videoMeta.setStatus(status);
-        VmsVideoChunkMapper.updateByPrimaryKeySelective(videoMeta);
+        vmsVideoChunkMapper.updateByPrimaryKeySelective(videoMeta);
     }
 
     /**
@@ -138,7 +138,7 @@ public class VmsUploadServiceImpl implements VmsUploadService {
     public void completeChunkProcess(ChunkProcessResult result) {
         VmsVideoChunkExample example = new VmsVideoChunkExample();
         example.createCriteria().andIdEqualTo(Long.valueOf(result.getChunkId()));
-        List<VmsVideoChunk> videoMetaList = VmsVideoChunkMapper.selectByExample(example);
+        List<VmsVideoChunk> videoMetaList = vmsVideoChunkMapper.selectByExample(example);
         if (videoMetaList == null || videoMetaList.isEmpty()) {
             return;
         }

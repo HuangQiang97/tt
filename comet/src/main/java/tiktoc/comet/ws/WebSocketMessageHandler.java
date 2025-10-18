@@ -233,19 +233,17 @@ public class WebSocketMessageHandler extends SimpleChannelInboundHandler<WebSock
     @Override
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
         try {
-            if (evt instanceof WebSocketServerProtocolHandler.HandshakeComplete handshakeComplete) {
-                // WebSocket 握手成功完成事件
-                log.info("WebSocket handshake completed for {}, selected subprotocol: {}",
-                        ctx.channel().remoteAddress(), handshakeComplete.selectedSubprotocol());
-
-                // 进入用户连接
-                channelManageService.enterConnect(ctx.channel());
-                log.debug("Member signed to default room for channel: {}", ctx.channel().id());
-
-            } else if (evt instanceof IdleStateEvent idleEvent) {
-                handleIdleEvent(ctx, idleEvent);
-            } else {
-                super.userEventTriggered(ctx, evt);
+            switch (evt) {
+                case WebSocketServerProtocolHandler.HandshakeComplete handshakeComplete -> {
+                    // WebSocket 握手成功完成事件
+                    log.info("WebSocket handshake completed for {}, selected subprotocol: {}",
+                            ctx.channel().remoteAddress(), handshakeComplete.selectedSubprotocol());
+                    // 进入用户连接
+                    channelManageService.enterConnect(ctx.channel());
+                    log.debug("Member signed to default room for channel: {}", ctx.channel().id());
+                }
+                case IdleStateEvent idleEvent -> handleIdleEvent(ctx, idleEvent);
+                default -> super.userEventTriggered(ctx, evt);
             }
         } catch (Exception e) {
             log.error("Error handling user event: {}", evt, e);

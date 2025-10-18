@@ -37,6 +37,20 @@ public class RedisServiceImpl implements RedisService {
         this.valueSerializer = (RedisSerializer<Object>) redisTemplate.getValueSerializer();
     }
 
+    private static List<ZSetMember> typedTupleToZSetValue(Set<ZSetOperations.TypedTuple<Object>> set) {
+        List<ZSetMember> zSetMembers = new ArrayList<>();
+        if (set != null) {
+            for (ZSetOperations.TypedTuple<Object> tuple : set) {
+                if (tuple.getValue() != null && tuple.getScore() != null) {
+                    zSetMembers.add(new ZSetMember(
+                            Long.parseLong(Objects.requireNonNull(tuple.getValue()).toString()),
+                            tuple.getScore()
+                    ));
+                }
+            }
+        }
+        return zSetMembers;
+    }
 
     @Override
     public void set(String key, Object value, long time) {
@@ -62,21 +76,6 @@ public class RedisServiceImpl implements RedisService {
     public boolean inSet(String key, Object value) {
         Boolean result = redisTemplate.opsForSet().isMember(key, value);
         return Boolean.TRUE.equals(result);
-    }
-
-    private static List<ZSetMember> TypedTupleToZSetValue(Set<ZSetOperations.TypedTuple<Object>> set) {
-        List<ZSetMember> ZSetMembers = new ArrayList<>();
-        if (set != null) {
-            for (ZSetOperations.TypedTuple<Object> tuple : set) {
-                if (tuple.getValue() != null && tuple.getScore() != null) {
-                    ZSetMembers.add(new ZSetMember(
-                            Long.parseLong(tuple.getValue().toString()),
-                            tuple.getScore()
-                    ));
-                }
-            }
-        }
-        return ZSetMembers;
     }
 
     @Override
@@ -114,7 +113,7 @@ public class RedisServiceImpl implements RedisService {
                 0,
                 limit
         );
-        return TypedTupleToZSetValue(set);
+        return typedTupleToZSetValue(set);
     }
 
     @Override
@@ -157,23 +156,23 @@ public class RedisServiceImpl implements RedisService {
     @Override
     public List<ZSetMember> zSetReverseRangeWithScores(String key, long start, long end) {
         Set<ZSetOperations.TypedTuple<Object>> set = redisTemplate.opsForZSet().reverseRangeWithScores(key, start, end);
-        return TypedTupleToZSetValue(set);
+        return typedTupleToZSetValue(set);
     }
 
     @Override
     public List<ZSetMember> zSetRangeWithScores(String key, long start, long end) {
         Set<ZSetOperations.TypedTuple<Object>> set = redisTemplate.opsForZSet().rangeWithScores(key, start, end);
-        return TypedTupleToZSetValue(set);
+        return typedTupleToZSetValue(set);
     }
 
     @Override
     public List<ZSetMember> zsetRangeByScoreWithScores(String key, double min, double max, long offset, long count) {
-        return TypedTupleToZSetValue(redisTemplate.opsForZSet().rangeByScoreWithScores(key, min, max, offset, count));
+        return typedTupleToZSetValue(redisTemplate.opsForZSet().rangeByScoreWithScores(key, min, max, offset, count));
     }
 
     @Override
     public List<ZSetMember> zSetReverseRangeByScoreWithScores(String key, double min, double max, long offset, long count) {
-        return TypedTupleToZSetValue(redisTemplate.opsForZSet().reverseRangeByScoreWithScores(key, min, max, offset, count));
+        return typedTupleToZSetValue(redisTemplate.opsForZSet().reverseRangeByScoreWithScores(key, min, max, offset, count));
     }
 
     @Override
@@ -336,7 +335,7 @@ public class RedisServiceImpl implements RedisService {
 
     // RedisServiceImpl.java
     @Override
-    public Map<String, String> multiHashGet(List<String> members, Function<Object, String> keyBuilder) { // 修改参数类型
+    public Map<String, String> multiHashGet(List<String> members, Function<Object, String> keyBuilder) {
         RedisCallback<Void> action = connection -> {
             for (String member : members) {
                 String key = keyBuilder.apply(member);
@@ -348,34 +347,35 @@ public class RedisServiceImpl implements RedisService {
             return null;
         };
 
-        Map<String, String> resultMap = new HashMap<>();
-
-        // 执行管道并获取原始结果
         List<Object> pipelineResults = executePipelined(action);
+        return parseHashResults(pipelineResults);
+    }
 
+    private Map<String, String> parseHashResults(List<Object> pipelineResults) {
+        Map<String, String> resultMap = new HashMap<>();
         if (pipelineResults.isEmpty()) {
             return resultMap;
         }
 
-        // 解析每个命令的结果
         for (Object result : pipelineResults) {
             if (result instanceof Map) {
-                @SuppressWarnings("unchecked")
-                Map<String, String> rawMap = (Map<String, String>) result;
-
-                for (Map.Entry<String, String> entry : rawMap.entrySet()) {
-                    String hashKey = entry.getKey();
-                    String hashValue = entry.getValue();
-                    if (hashKey != null && hashValue != null) {
-                        resultMap.put(hashKey, hashValue);
-                    }
-                }
+                addMapEntries(resultMap, result);
             }
         }
-
         return resultMap;
     }
 
+    @SuppressWarnings("unchecked")
+    private void addMapEntries(Map<String, String> resultMap, Object result) {
+        Map<String, String> rawMap = (Map<String, String>) result;
+        for (Map.Entry<String, String> entry : rawMap.entrySet()) {
+            String hashKey = entry.getKey();
+            String hashValue = entry.getValue();
+            if (hashKey != null && hashValue != null) {
+                resultMap.put(hashKey, hashValue);
+            }
+        }
+    }
 
     @Override
     public Set<String> scanKey(String pattern, int count) {
@@ -385,16 +385,22 @@ public class RedisServiceImpl implements RedisService {
 
     @Override
     public Map<String, Object> scanHashEntry(String key, int count) {
-        Map<String, Object> map = new HashMap<>();
-        try (Cursor<Map.Entry<Object, Object>> cursor = redisTemplate.opsForHash().scan(key,
-                ScanOptions.scanOptions().count(count).build())) {
+        // 使用 hGetAll 替代 scan 来避免 Redisson 兼容性问题
+        Map<Object, Object> hashEntries = redisTemplate.opsForHash().entries(key);
+        Map<String, Object> result = new HashMap<>();
 
-            while (cursor.hasNext()) {
-                Map.Entry<Object, Object> entry = cursor.next();
-                map.put(entry.getKey().toString(), entry.getValue());
+        int addedCount = 0;
+        for (Map.Entry<Object, Object> entry : hashEntries.entrySet()) {
+            if (addedCount >= count) {
+                break;
+            }
+            if (entry.getKey() != null) {
+                result.put(entry.getKey().toString(), entry.getValue());
+                addedCount++;
             }
         }
-        return map;
+
+        return result;
     }
 
     @Override

@@ -160,7 +160,7 @@ public class PostController {
      * postPublishApi 的 Sentinel block handler
      */
     public CommonResult<String> handlePublishPostBlock(PostPublish dto, BlockException ex) {
-        log.warn("API /post/publish blocked by Sentinel: {}", ex.getClass().getSimpleName(), ex);
+        log.warn("API /post/publish blocked by Sentinel: {}{}{}", ex.getClass().getSimpleName(), ex, dto);
         return CommonResult.failed(HttpStatus.TOO_MANY_REQUESTS, ResultCode.FOLLOW_SERVER_BUSY);
     }
 
@@ -168,7 +168,7 @@ public class PostController {
      * postInteractionApi 的 Sentinel block handler
      */
     public CommonResult<Boolean> handlePostInteractionBlock(PostInteractionDto dto, BlockException ex) {
-        log.warn("API /post/interaction blocked by Sentinel: {}", ex.getClass().getSimpleName(), ex);
+        log.warn("API /post/interaction blocked by Sentinel: {}{}{}", ex.getClass().getSimpleName(), ex, dto);
         return CommonResult.failed(HttpStatus.TOO_MANY_REQUESTS, ResultCode.FOLLOW_SERVER_BUSY);
     }
 
@@ -184,7 +184,7 @@ public class PostController {
      * postFeedApi 的 Sentinel block handler
      */
     public CommonResult<FeedResponse> handlePostFeedBlock(Long timestamp, BlockException ex) {
-        log.warn("API /post/feed blocked by Sentinel: {}", ex.getClass().getSimpleName(), ex);
+        log.warn("API /post/feed blocked by Sentinel: {}{}{}", ex.getClass().getSimpleName(), ex, timestamp);
         return CommonResult.failed(HttpStatus.TOO_MANY_REQUESTS, ResultCode.FOLLOW_SERVER_BUSY);
     }
 
@@ -200,7 +200,7 @@ public class PostController {
      * postHomepageApi 的 Sentinel block handler
      */
     public CommonResult<List<PostView>> handlePostHomepageBlock(Long targetMember, Long maxTimestamp, BlockException ex) {
-        log.warn("API /post/homepage blocked by Sentinel: {}", ex.getClass().getSimpleName(), ex);
+        log.warn("API /post/homepage blocked by Sentinel: {}{}{}{}", ex.getClass().getSimpleName(), ex, targetMember, maxTimestamp);
         return CommonResult.failed(HttpStatus.TOO_MANY_REQUESTS, ResultCode.FOLLOW_SERVER_BUSY);
     }
 

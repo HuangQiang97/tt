@@ -21,12 +21,12 @@ import java.util.stream.Collectors;
  * 管理房间Bucket抽象类
  * 用于添加/删除连接，发送消息和定时清理非活跃连接
  *
- * @param <T>        MessageChannel中的消息负载类型
- * @param <R>        Room的类型
- * @param <BatchReq> 批量广播请求的类型
+ * @param <T> MessageChannel中的消息负载类型
+ * @param <R> Room的类型
+ * @param <B> 批量广播请求的类型
  */
 @Slf4j
-public abstract class RoomBucket<T, R extends Room<T>, BatchReq> {
+public abstract class RoomBucket<T, R extends Room<T>, B> {
 
     // 清理线程池，用于定时清理非活跃channel
     private static final ScheduledExecutorService CLEANUP_SCHEDULER = Executors.newScheduledThreadPool(
@@ -45,13 +45,13 @@ public abstract class RoomBucket<T, R extends Room<T>, BatchReq> {
     protected final Map<String, R> roomMap;
 
     // 多个消息缓冲队列，每个队列绑定一个携程
-    private final List<ArrayBlockingQueue<BatchReq>> msgChanList;
+    private final List<ArrayBlockingQueue<B>> msgChanList;
     // 虚拟线程计数器，用于轮询将消息加入某个队列
     private final AtomicInteger routinesIndex;
 
     // 从req中提取roomId和payload
-    private final Function<BatchReq, String> roomIdExtractor;
-    private final Function<BatchReq, List<T>> payloadListExtractor;
+    private final Function<B, String> roomIdExtractor;
+    private final Function<B, List<T>> payloadListExtractor;
 
     // 清理非活跃连接
     private final String cleanRoutineName;
@@ -59,7 +59,7 @@ public abstract class RoomBucket<T, R extends Room<T>, BatchReq> {
     private ScheduledFuture<?> cleanupFuture;
 
 
-    public RoomBucket(BucketConfig bucketConfig, String cleanRoutineName, Function<BatchReq, String> roomIdExtractor, Function<BatchReq, List<T>> payloadListExtractor) {
+    protected RoomBucket(BucketConfig bucketConfig, String cleanRoutineName, Function<B, String> roomIdExtractor, Function<B, List<T>> payloadListExtractor) {
         this.bucketConfig = bucketConfig;
         this.cleanRoutineName = cleanRoutineName;
         this.roomMap = new ConcurrentHashMap<>();
@@ -73,12 +73,12 @@ public abstract class RoomBucket<T, R extends Room<T>, BatchReq> {
         // 初始化多个消息缓冲队列和对应的携程处理器
         for (int i = 0; i < bucketConfig.routineSize; ++i) {
             this.msgChanList.add(new ArrayBlockingQueue<>(bucketConfig.msgChanCap));
-            Consumer<BatchReq> chanConsumer = this::consume;
-            ChannelProcessor<BatchReq> channelProcessor = new ChannelProcessor<>(this.msgChanList.get(i),
+            Consumer<B> chanConsumer = this::consume;
+            ChannelProcessor<B> channelProcessor = new ChannelProcessor<>(this.msgChanList.get(i),
                     chanConsumer, cleanRoutineName + ":" + i);
             channelProcessor.start();
         }
-        // startCleanupTask();
+        startCleanupTask();
     }
 
     /**
@@ -164,11 +164,9 @@ public abstract class RoomBucket<T, R extends Room<T>, BatchReq> {
             return;
         }
         R room = roomMap.get(roomId);
-        if (room != null) {
-            if (room.delete(channel)) {
-                // 房间被标记dropped
-                deleteRoom(room);
-            }
+        if (room != null && room.delete(channel)) {
+            // 房间被标记dropped
+            deleteRoom(room);
         }
     }
 
@@ -252,7 +250,7 @@ public abstract class RoomBucket<T, R extends Room<T>, BatchReq> {
     /**
      * 向当前bucket下全部目标room下用户广播消息
      */
-    public void broadcastRoom(BatchReq req) {
+    public void broadcastRoom(B req) {
         if (req == null) {
             log.warn("Cannot broadcast null request");
             return;
@@ -287,7 +285,7 @@ public abstract class RoomBucket<T, R extends Room<T>, BatchReq> {
     /**
      * 将消息推送到指定room下全部channel，消费broadcastRoom放入队列的消息
      */
-    private void consume(BatchReq req) {
+    private void consume(B req) {
         if (req == null) {
             log.warn("Consumed null request");
             return;

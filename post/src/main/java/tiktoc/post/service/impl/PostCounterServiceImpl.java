@@ -61,52 +61,23 @@ public class PostCounterServiceImpl implements PostCounterService {
 
     @Override
     public int hotMemberUnreadCount(Set<Long> hotFollowingIds, Long viewer) {
-        // 当前用户最后一次阅读时间戳
-        String key = CacheKeyPrefix.MEMBER_MAX_READ_TIME + viewer;
-        Object readTimestampObject = redisService.get(key);
-        // 用户未读取过时应该使用0，表示所有内容都是未读的
-        long readTimestamp = Objects.isNull(readTimestampObject) ? 0L : (Long) readTimestampObject;
-        int count = 0;
+        long readTimestamp = getMemberReadTimestamp(viewer);
+        int total = 0;
+        List<Long> needRemote = new ArrayList<>(hotFollowingIds.size());
 
-        // 查本地缓存
-        List<Long> absentHotFollowingIds = new ArrayList<>(hotFollowingIds.size());
         for (Long memberId : hotFollowingIds) {
-            String outboxKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_PREFIX + memberId;
-            Object outboxObject = JdHotKeyStore.getValue(outboxKey);
-            if (Objects.nonNull(outboxObject) && outboxObject instanceof List<?> outboxList) {
-                for (Object obj : outboxList) {
-                    if (obj instanceof PostPublish post) {
-                        if (post.getCreateTime().getTime() > readTimestamp) {
-                            count++;
-                        }
-                    }
-                }
+            Long localCount = tryLocalOutboxUnreadCount(memberId, readTimestamp);
+            if (localCount == null) {
+                needRemote.add(memberId);
             } else {
-                absentHotFollowingIds.add(memberId);
-            }
-        }
-        // 本地缓存没有的，从redis中批量获取
-        if (absentHotFollowingIds.isEmpty()) {
-            return count;
-        }
-        List<Object> postCounts = redisService.executePipelined(p -> {
-            RedisSerializer<String> serializer = redisService.getKeySerializer();
-            for (Long memberId : absentHotFollowingIds) {
-                String outboxKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_PREFIX + memberId;
-                // 获取发布时间大于readTimestamp的帖子数量
-                p.zSetCommands().zCount(Objects.requireNonNull(serializer.serialize(outboxKey)), readTimestamp + 1, Double.MAX_VALUE);
-            }
-            return null;
-        });
-
-        // 计数
-        for (Object postCount : postCounts) {
-            if (postCount instanceof Long cnt) {
-                count += cnt;
+                total += localCount;
             }
         }
 
-        return count;
+        if (!needRemote.isEmpty()) {
+            total += fetchRemoteOutboxUnreadCount(needRemote, readTimestamp);
+        }
+        return total;
     }
 
     @Override
@@ -114,9 +85,9 @@ public class PostCounterServiceImpl implements PostCounterService {
         // 当前用户最后一次阅读时间戳
         String readTimeKey = CacheKeyPrefix.MEMBER_MAX_READ_TIME + viewer;
         Object readTimestampObject = redisService.get(readTimeKey);
-        // 修正：用户未读取过时应该使用0，表示所有内容都是未读的
+        // 用户未读取过时应该使用0，表示所有内容都是未读的
         long readTimestamp = Objects.isNull(readTimestampObject) ? 0L : (Long) readTimestampObject;
-        // 修正：从用户收件箱中获得发布时间大于readTimestamp的post计数
+        // 从用户收件箱中获得发布时间大于readTimestamp的post计数
         String inboxKey = CacheKeyPrefix.MEMBER_POST_INBOX_PREFIX + viewer;
         return (int) redisService.zSetCount(inboxKey, readTimestamp, Double.MAX_VALUE).longValue();
     }
@@ -173,5 +144,49 @@ public class PostCounterServiceImpl implements PostCounterService {
         postCacheService.addLike(memberId, postId, timestamp);
     }
 
+    private long getMemberReadTimestamp(Long viewer) {
+        Object readTimestampObject = redisService.get(CacheKeyPrefix.MEMBER_MAX_READ_TIME + viewer);
+        return Objects.isNull(readTimestampObject) ? 0L : (Long) readTimestampObject;
+    }
+
+    /**
+     * 尝试从本地热键缓存统计未读数量；返回null表示该成员未命中本地缓存需远程查询
+     */
+    private Long tryLocalOutboxUnreadCount(Long memberId, long readTimestamp) {
+        String outboxKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_PREFIX + memberId;
+        Object outboxObject = JdHotKeyStore.getValue(outboxKey);
+        if (!(outboxObject instanceof List<?> outboxList)) {
+            return null;
+        }
+        long count = 0;
+        for (Object obj : outboxList) {
+            if (obj instanceof PostPublish post && post.getCreateTime().getTime() > readTimestamp) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * 远程批量管道获取未读数量
+     */
+    private int fetchRemoteOutboxUnreadCount(List<Long> memberIds, long readTimestamp) {
+        List<Object> postCounts = redisService.executePipelined(p -> {
+            RedisSerializer<String> serializer = redisService.getKeySerializer();
+            for (Long memberId : memberIds) {
+                String outboxKey = CacheKeyPrefix.MEMBER_POST_OUTBOX_PREFIX + memberId;
+                p.zSetCommands().zCount(Objects.requireNonNull(serializer.serialize(outboxKey)), readTimestamp + 1.0, Double.MAX_VALUE);
+            }
+            return null;
+        });
+        int sum = 0;
+        for (Object postCount : postCounts) {
+            if (postCount instanceof Long cnt) {
+                sum += cnt;
+            }
+        }
+        return sum;
+    }
 
 }
+

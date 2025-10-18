@@ -68,11 +68,11 @@ public class CometServiceImpl implements CometService {
             try {
                 videoRoomBuckets[i] = new VideoRoomBucket(bucketConfig);
                 liveRoomBuckets[i] = new LiveRoomBucket(bucketConfig);
-                memberBuckets[i] = new MemberBucket(); // 修正：移除重复初始化
+                memberBuckets[i] = new MemberBucket();
                 log.debug("Initialized bucket {}/{}", i + 1, bucketCount);
             } catch (Exception e) {
                 log.error("Failed to initialize bucket {}", i, e);
-                throw new RuntimeException("Failed to initialize buckets", e);
+                throw new ApiException(ResultCode.COMET_INIT_BUCKET_FAILED);
             }
         }
         log.info("Successfully initialized all {} buckets", bucketCount);

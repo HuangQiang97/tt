@@ -4,6 +4,8 @@ import com.aayushatharva.brotli4j.Brotli4jLoader;
 import com.aayushatharva.brotli4j.decoder.Decoder;
 import com.aayushatharva.brotli4j.decoder.DirectDecompress;
 import com.aayushatharva.brotli4j.encoder.Encoder;
+import tiktoc.common.constant.ResultCode;
+import tiktoc.common.exception.ApiException;
 
 import java.io.IOException;
 
@@ -11,7 +13,6 @@ import java.io.IOException;
  * brotil压缩算法，用于压缩批量video/live 消息
  */
 public class BrotilUtil {
-
     // Brotli4j 加载器
     static {
         try {
@@ -19,6 +20,9 @@ public class BrotilUtil {
         } catch (Exception e) {
             throw new IllegalStateException("Failed to load Brotli4j native library", e);
         }
+    }
+
+    private BrotilUtil() {
     }
 
     /**
@@ -35,7 +39,7 @@ public class BrotilUtil {
         try {
             return Encoder.compress(serializedData, new Encoder.Parameters());
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new ApiException(ResultCode.COMPRESSION_FAILED);
         }
     }
 

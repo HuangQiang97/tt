@@ -14,7 +14,9 @@ import org.springframework.retry.annotation.Backoff;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tiktoc.common.constant.MqTopic;
+import tiktoc.common.constant.ResultCode;
 import tiktoc.common.dto.post.PostPublish;
+import tiktoc.common.exception.ApiException;
 import tiktoc.mbg.mapper.PmsPostCounterMapper;
 import tiktoc.mbg.mapper.PmsPostMapper;
 import tiktoc.mbg.model.PmsPost;
@@ -52,7 +54,7 @@ public class PostPublishEventDatabaseConsumer {
             containerFactory = "kafkaListenerContainerFactory"
     )
     @Transactional
-    protected void consumeDatabasePostPublishEvent(ConsumerRecord<String, PostPublish> dataRecord, Acknowledgment acknowledgment) {
+    public void consumeDatabasePostPublishEvent(ConsumerRecord<String, PostPublish> dataRecord, Acknowledgment acknowledgment) {
         PostPublish event = dataRecord.value();
         if (event == null) {
             log.warn("Received null event");
@@ -61,7 +63,7 @@ public class PostPublishEventDatabaseConsumer {
         }
 
         try {
-            // 修正：先检查是否已处理过，确保幂等性
+            // 先检查是否已处理过，确保幂等性
             if (isEventAlreadyProcessed(event.getId())) {
                 log.info("帖子 {} 已处理过，跳过", event.getId());
                 acknowledgment.acknowledge();
@@ -82,14 +84,14 @@ public class PostPublishEventDatabaseConsumer {
     }
 
     /**
-     * 检查事件是否已处理过 - 修正：添加幂等性检查
+     * 检查事件是否已处理过
      */
     private boolean isEventAlreadyProcessed(Long postId) {
         return postMapper.selectByPrimaryKey(postId) != null;
     }
 
     /**
-     * 保存帖子计数器信息 - 修正：改进幂等性处理
+     * 保存帖子计数器信息
      */
     private void savePostCounter(Long postId) {
         try {
@@ -109,7 +111,7 @@ public class PostPublishEventDatabaseConsumer {
 
             int result = postCounterMapper.insert(postCounter);
             if (result <= 0) {
-                throw new RuntimeException("插入帖子计数器失败，postId: " + postId);
+                throw new ApiException(ResultCode.SAVE_POST_FAILED);
             }
             log.debug("成功保存帖子计数器，postId: {}", postId);
         } catch (Exception e) {
@@ -119,7 +121,7 @@ public class PostPublishEventDatabaseConsumer {
     }
 
     /**
-     * 保存帖子内容 - 修正：改进幂等性处理和错误处理
+     * 保存帖子内容
      */
     private void savePostContent(PostPublish postPublish) {
         try {
@@ -137,7 +139,7 @@ public class PostPublishEventDatabaseConsumer {
 
             int result = postMapper.insert(post);
             if (result <= 0) {
-                throw new RuntimeException("插入帖子内容失败，postId: " + postPublish.getId());
+                throw new ApiException(ResultCode.SAVE_POST_FAILED);
             }
             log.debug("成功保存帖子内容，postId: {}", postPublish.getId());
         } catch (Exception e) {

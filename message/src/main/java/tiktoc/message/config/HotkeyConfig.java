@@ -75,30 +75,35 @@ public class HotkeyConfig {
             int warmedCount = 0;
 
             for (Long memberId : hotMembers) {
-                try {
-                    VmsVideoExample videoExample = new VmsVideoExample();
-                    videoExample.createCriteria().andMemberIdEqualTo(memberId);
-                    List<VmsVideo> videos = vmsVideoMapper.selectByExample(videoExample);
-                    for (VmsVideo video : videos) {
-                        Map<Integer, List<BulletMessageVo>> messageMap = databaseService.initMessagesFromDatabase(video.getId());
-                        for (Map.Entry<Integer, List<BulletMessageVo>> entry : messageMap.entrySet()) {
-                            Integer minute = entry.getKey();
-                            List<BulletMessageVo> messages = entry.getValue();
-                            String cacheKey = CacheKeyPrefix.HOT_VIDEO_PREFIX + BulletMessageUtil.buildCacheKey(video.getId(), minute);
-                            redisService.set(cacheKey, messages);
-                            JdHotKeyStore.forceSet(cacheKey, messages);
-                        }
-                        log.info("Warmed up cache for video {} ", video.getId());
-                    }
-                    warmedCount++;
-                } catch (Exception e) {
-                    log.warn("Failed to warm up cache for member: {}", memberId, e);
-                }
+                warmedCount = doWarmUp(memberId, warmedCount);
             }
 
             log.info("Cache warm-up completed. Warmed {} hot members", warmedCount);
         } catch (Exception e) {
             log.error("Cache warm-up failed", e);
         }
+    }
+
+    private int doWarmUp(Long memberId, int warmedCount) {
+        try {
+            VmsVideoExample videoExample = new VmsVideoExample();
+            videoExample.createCriteria().andMemberIdEqualTo(memberId);
+            List<VmsVideo> videos = vmsVideoMapper.selectByExample(videoExample);
+            for (VmsVideo video : videos) {
+                Map<Integer, List<BulletMessageVo>> messageMap = databaseService.initMessagesFromDatabase(video.getId());
+                for (Map.Entry<Integer, List<BulletMessageVo>> entry : messageMap.entrySet()) {
+                    Integer minute = entry.getKey();
+                    List<BulletMessageVo> messages = entry.getValue();
+                    String cacheKey = CacheKeyPrefix.HOT_VIDEO_PREFIX + BulletMessageUtil.buildCacheKey(video.getId(), minute);
+                    redisService.set(cacheKey, messages);
+                    JdHotKeyStore.forceSet(cacheKey, messages);
+                }
+                log.info("Warmed up cache for video {} ", video.getId());
+            }
+            warmedCount++;
+        } catch (Exception e) {
+            log.warn("Failed to warm up cache for member: {}", memberId, e);
+        }
+        return warmedCount;
     }
 }

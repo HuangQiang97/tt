@@ -107,8 +107,8 @@ public class VideoChunkProcessTaskConsumer {
             return null;
         }
 
-        EventRecord record = event.records.getFirst();
-        S3Object s3Object = record.s3.object;
+        EventRecord eventRecord = event.records.getFirst();
+        S3Object s3Object = eventRecord.s3.object;
 
 
         String objectName = s3Object.key;
@@ -152,7 +152,7 @@ class S3Bucket {
 }
 
 class S3Object {
-    public String key; // 这就是 ObjectName
+    public String key;
     public long size;
     @JsonProperty("userMetadata")
     public Map<String, String> userMetadata;

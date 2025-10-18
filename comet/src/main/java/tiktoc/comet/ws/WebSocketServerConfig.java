@@ -16,6 +16,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import tiktoc.common.constant.ResultCode;
+import tiktoc.common.exception.ApiException;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -91,10 +93,12 @@ public class WebSocketServerConfig {
                 }
             });
 
-        } catch (Exception e) {
+        } catch (InterruptedException e) {
+            // 恢复中断状态
+            Thread.currentThread().interrupt();
             log.error("Netty WebSocket Server start failed!", e);
             stop();
-            throw new RuntimeException("Failed to start Netty server", e);
+            throw new ApiException(ResultCode.NETTY_SERVER_START_FAILED);
         }
     }
 

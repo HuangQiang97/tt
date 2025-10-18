@@ -4,6 +4,10 @@ package tiktoc.common.util;
  * 视频处理工具类
  */
 public class VideoProcessUtil {
+
+    private VideoProcessUtil() {
+    }
+
     public static String buildVideoPath(String workspacePath, String fileType, String... parts) {
         if (parts == null || parts.length == 0) {
             throw new IllegalArgumentException("At least one part must be provided");

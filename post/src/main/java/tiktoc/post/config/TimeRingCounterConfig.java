@@ -18,9 +18,9 @@ import tiktoc.post.service.PostDatabaseService;
 @Configuration
 public class TimeRingCounterConfig {
     @Value("${time-ring-counter.ring-size}")
-    private int RING_SIZE;
+    private int ringSize;
     @Value("${time-ring-counter.consumer-threads}")
-    private int CONSUMER_THREADS;
+    private int consumerThreads;
 
     /**
      * 点赞计数器消费者
@@ -59,7 +59,7 @@ public class TimeRingCounterConfig {
      */
     @Bean("viewTimeCounter")
     public TimeRingCounter viewTimeCounter(@Qualifier("viewCounterConsumer") PostCounterConsumer viewCounterConsumer) {
-        return new TimeRingCounter("viewTimeCounter", RING_SIZE, CONSUMER_THREADS, viewCounterConsumer);
+        return new TimeRingCounter("viewTimeCounter", ringSize, consumerThreads, viewCounterConsumer);
     }
 
     /**
@@ -67,7 +67,7 @@ public class TimeRingCounterConfig {
      */
     @Bean("likeTimeCounter")
     public TimeRingCounter likeTimeCounter(@Qualifier("likeCounterConsumer") PostCounterConsumer likeCounterConsumer) {
-        return new TimeRingCounter("likeTimeCounter", RING_SIZE, CONSUMER_THREADS, likeCounterConsumer);
+        return new TimeRingCounter("likeTimeCounter", ringSize, consumerThreads, likeCounterConsumer);
     }
 
     /**
@@ -75,7 +75,7 @@ public class TimeRingCounterConfig {
      */
     @Bean("commentTimeCounter")
     public TimeRingCounter commentTimeCounter(@Qualifier("commentCounterConsumer") PostCounterConsumer commentPostCounterConsumer) {
-        return new TimeRingCounter("commentTimeCounter", RING_SIZE, CONSUMER_THREADS, commentPostCounterConsumer);
+        return new TimeRingCounter("commentTimeCounter", ringSize, consumerThreads, commentPostCounterConsumer);
     }
 
     /**
@@ -83,7 +83,7 @@ public class TimeRingCounterConfig {
      */
     @Bean("forwardTimeCounter")
     public TimeRingCounter forwardTimeCounter(@Qualifier("forwardCounterConsumer") PostCounterConsumer forwardPostCounterConsumer) {
-        return new TimeRingCounter("forwardTimeCounter", RING_SIZE, CONSUMER_THREADS, forwardPostCounterConsumer);
+        return new TimeRingCounter("forwardTimeCounter", ringSize, consumerThreads, forwardPostCounterConsumer);
     }
 
 
